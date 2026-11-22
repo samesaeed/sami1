@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=5.0" name="viewport"/>
+<title>SAMI PLUS+ | سامي بلس — الصفحة الرئيسية والبث المباشر والسينما</title>
+<link crossorigin="" href="https://samilive1.ai.studio" rel="preconnect"/>
+<link crossorigin="" href="https://images.weserv.nl" rel="preconnect"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&amp;family=Tajawal:wght@500;700;800;900&amp;display=swap" rel="stylesheet"/>
+<script defer="" src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Tajawal', 'Cairo', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-main: #040711;
+            --bg-gradient: radial-gradient(circle at 15% 0%, rgba(14, 165, 233, 0.18) 0%, transparent 45%),
+                           radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+                           radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.05) 0%, transparent 55%),
+                           linear-gradient(180deg, #040711 0%, #070d1c 45%, #03060e 100%);
+            --card-bg: rgba(11, 18, 34, 0.85);
+            --card-hover-bg: rgba(16, 28, 54, 0.95);
+            --card-border: rgba(56, 189, 248, 0.22);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-cyan: #38bdf8;
+            --accent-gold: #f59e0b;
+            --accent-emerald: #10b981;
+            --accent-rose: #ef4444;
+            --shadow-cinema: 0 20px 45px -12px rgba(0, 0, 0, 0.75), 0 0 25px rgba(56, 189, 248, 0.12);
+        }
+
+        body.light-theme {
+            --bg-main: #f1f5f9;
+            --bg-gradient: radial-gradient(circle at 15% 0%, rgba(14, 165, 233, 0.1) 0%, transparent 45%),
+                           linear-gradient(180deg, #f8fafc 0%, #eff6ff 55%, #e2e8f0 100%);
+            --card-bg: rgba(255, 255, 255, 0.92);
+            --card-hover-bg: #ffffff;
+            --card-border: rgba(2, 132, 199, 0.2);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --accent-cyan: #0284c7;
+            --shadow-cinema: 0 14px 30px -8px rgba(15, 23, 42, 0.1);
+        }
+
+        html, body {
+            background-color: var(--bg-main);
+            background-image: var(--bg-gradient);
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            color: var(--text-main);
+            min-height: 100vh;
+            direction: rtl;
+            overflow-x: hidden;
+            padding-bottom: 96px;
+        }
+
+        /* Top Bar */
+        .sami-brand-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 10px 18px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(11, 19, 37, 0.94) 0%, rgba(15, 25, 48, 0.9) 100%);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            max-width: 1440px;
+            width: calc(100% - 24px);
+            margin: 12px auto 0;
+            position: relative;
+        }
+
+        .sami-brand-topbar::after {
+            content: '';
+            position: absolute;
+            top: 0; right: 0; left: 0;
+            height: 2.5px;
+            background: linear-gradient(90deg, #38bdf8 0%, #10b981 35%, #f59e0b 70%, #ec4899 100%);
+            border-radius: 999px;
+        }
+
+        .sami-brand-identity {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sami-brand-emblem {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #0f172a 100%);
+            border: 1px solid rgba(56, 189, 248, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.45);
+        }
+
+        .sami-brand-titles {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sami-brand-name-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sami-brand-en {
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 60%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sami-brand-plus-tag {
+            font-size: 9px;
+            font-weight: 900;
+            padding: 1.5px 6px;
+            border-radius: 5px;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #030712;
+        }
+
+        .sami-brand-sub {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        /* Nav Pills inside Header */
+        .sami-header-nav {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(6, 14, 30, 0.85);
+            padding: 4px 6px;
+            border-radius: 14px;
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .sami-header-nav::-webkit-scrollbar { display: none; }
+
+        .sami-header-nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.22s ease;
+        }
+
+        .sami-header-nav-btn:hover {
+            color: var(--text-main);
+            background: rgba(56, 189, 248, 0.12);
+        }
+
+        .sami-header-nav-btn.active {
+            background: linear-gradient(135deg, rgba(14, 30, 64, 0.95) 0%, rgba(30, 58, 138, 0.85) 100%);
+            color: #ffffff !important;
+            border-color: rgba(96, 165, 250, 0.5);
+            box-shadow: 0 4px 16px rgba(30, 58, 138, 0.45);
+        }
+
+        @media (max-width: 900px) {
+            .sami-header-nav { display: none !important; }
+        }
+
+        .sami-brand-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sami-net-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #34d399;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .sami-net-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .fab-theme {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: var(--accent-cyan);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Main Container */
+        .main {
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 12px 14px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Player Arena */
+        .player-deck {
+            background: #02050b;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: var(--shadow-cinema);
+            position: relative;
+        }
+
+        .player-top-bar {
+            padding: 10px 16px;
+            background: rgba(10, 17, 34, 0.96);
+            border-bottom: 1px solid rgba(56, 189, 248, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .active-ch-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .active-ch-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 14px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, rgba(2, 132, 199, 0.95), rgba(29, 78, 216, 0.95));
+            border: 1px solid rgba(125, 211, 252, 0.45);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .live-blink-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+            animation: pulseDot 1.4s infinite;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            padding-top: 56.25%; /* 16:9 */
+            background: #000;
+            overflow: hidden;
+        }
+
+        #mainVideoPlayer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 2;
+        }
+
+        .player-bottom-controls {
+            padding: 10px 16px;
+            background: rgba(15, 23, 42, 0.96);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .controls-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ctrl-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #fff;
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .ctrl-btn:hover {
+            background: #0284c7;
+            border-color: #38bdf8;
+            transform: scale(1.05);
+        }
+
+        .ctrl-btn.primary {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            border-color: rgba(56, 189, 248, 0.6);
+            width: 42px;
+            height: 42px;
+        }
+
+        .quality-select {
+            background: rgba(14, 165, 233, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            color: #f0f9ff;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 11.5px;
+            font-weight: 800;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* =========================================================
+           HERO SHOWCASE CINEMA BANNER (بانر الواجهة السينمائي الرئيسي)
+           ========================================================= */
+        .hero-showcase {
+            position: relative;
+            border-radius: 22px;
+            overflow: hidden;
+            background: linear-gradient(180deg, rgba(8, 14, 28, 0.4) 0%, rgba(4, 7, 17, 0.95) 100%),
+                        url('https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;
+            border: 1.5px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 35px rgba(14, 165, 233, 0.18);
+            min-height: 380px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 32px 28px;
+            transition: all 0.3s ease;
+        }
+
+        .hero-showcase::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, rgba(4, 7, 17, 0.95) 0%, rgba(4, 7, 17, 0.75) 45%, rgba(4, 7, 17, 0.2) 100%),
+                        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.15) 0%, transparent 60%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            max-width: 680px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .hero-badge-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .hero-tag {
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hero-tag.live {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #f87171;
+        }
+
+        .hero-tag.quality {
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fbbf24;
+        }
+
+        .hero-tag.cat {
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #7dd3fc;
+        }
+
+        .hero-title {
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 1.25;
+            color: #ffffff;
+            text-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+        }
+
+        .hero-desc {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #cbd5e1;
+            font-weight: 600;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .hero-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+            border: none;
+            user-select: none;
+        }
+
+        .hero-btn.watch-now {
+            background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+            color: #ffffff;
+            box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45);
+        }
+
+        .hero-btn.watch-now:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 10px 28px rgba(14, 165, 233, 0.6);
+        }
+
+        .hero-btn.details {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            backdrop-filter: blur(10px);
+        }
+
+        .hero-btn.details:hover {
+            background: rgba(30, 41, 59, 0.95);
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        /* =========================================================
+           CONTENT ROWS (أقسام المحتوى الأفقي المنظم)
+           ========================================================= */
+        .section-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .section-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-icon-badge {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+
+        .section-title {
+            font-size: 17px;
+            font-weight: 900;
+            color: var(--text-main);
+            letter-spacing: -0.2px;
+        }
+
+        .section-more-link {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 4px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .section-more-link:hover {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: #38bdf8;
+        }
+
+        /* Horizontal Scrolling Strip */
+        .scroll-row {
+            display: flex;
+            align-items: stretch;
+            gap: 14px;
+            overflow-x: auto;
+            padding: 4px 2px 14px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(56, 189, 248, 0.3) transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .scroll-row::-webkit-scrollbar {
+            height: 5px;
+        }
+
+        .scroll-row::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.3);
+            border-radius: 999px;
+        }
+
+        /* 1) Mini Live Match Card */
+        .mini-match-card {
+            min-width: 290px;
+            max-width: 290px;
+            background: var(--card-bg);
+            border: 1.5px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+            flex-shrink: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mini-match-card:hover {
+            transform: translateY(-3px);
+            border-color: #38bdf8;
+            box-shadow: 0 12px 28px rgba(14, 165, 233, 0.3);
+        }
+
+        .mini-match-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .mini-match-teams {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 4px 0;
+        }
+
+        .mini-team {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            flex: 1;
+            text-align: center;
+        }
+
+        .mini-team-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #090d16;
+            padding: 4px;
+            object-fit: contain;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .mini-team-name {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 90px;
+        }
+
+        .mini-score-box {
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(14, 165, 233, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: #38bdf8;
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        .mini-match-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10.5px;
+            color: var(--text-muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 6px;
+        }
+
+        /* 2) Cinema Movie / Series Poster Card (2:3) */
+        .cinema-poster-card {
+            min-width: 165px;
+            max-width: 165px;
+            aspect-ratio: 2 / 3;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #090d16;
+            border: 1.5px solid rgba(56, 189, 248, 0.16);
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+        }
+
+        .cinema-poster-card:hover {
+            transform: translateY(-4px) scale(1.03);
+            border-color: #38bdf8;
+            box-shadow: 0 16px 36px rgba(14, 165, 233, 0.35);
+        }
+
+        .cinema-poster-img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.35s ease;
+        }
+
+        .cinema-poster-card:hover .cinema-poster-img {
+            transform: scale(1.08);
+        }
+
+        .poster-top-pills {
+            position: absolute;
+            top: 7px;
+            right: 7px;
+            left: 7px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .poster-pill {
+            padding: 2.5px 6.5px;
+            border-radius: 6px;
+            background: rgba(3, 7, 18, 0.85);
+            backdrop-filter: blur(8px);
+            font-size: 9px;
+            font-weight: 900;
+        }
+
+        .poster-pill.rating {
+            color: #facc15;
+            border: 1px solid rgba(250, 204, 21, 0.4);
+        }
+
+        .poster-pill.quality {
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .poster-overlay {
+            position: relative;
+            z-index: 2;
+            padding: 38px 10px 10px;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.8) 50%, transparent 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .poster-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+        }
+
+        .poster-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* 3) Fast Channel Avatar Card */
+        .fast-ch-card {
+            min-width: 120px;
+            max-width: 120px;
+            background: var(--card-bg);
+            border: 1.5px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.22s ease;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        .fast-ch-card:hover {
+            transform: translateY(-3px);
+            border-color: #38bdf8;
+            background: rgba(16, 28, 54, 0.95);
+        }
+
+        .fast-ch-logo-wrap {
+            width: 58px;
+            height: 42px;
+            border-radius: 10px;
+            background: #090d16;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fast-ch-logo-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .fast-ch-name {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+
+        .fast-ch-badge {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.12);
+            padding: 2px 7px;
+            border-radius: 5px;
+        }
+
+        /* Floating Bottom Dock Nav */
+        .bottom-dock-nav {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 520px;
+            height: 62px;
+            background: rgba(10, 15, 29, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 20px;
+            box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            padding: 3px 6px;
+            z-index: 950;
+        }
+
+        .dock-nav-item {
+            flex: 1;
+            height: 100%;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: #94a3b8;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .dock-nav-item.active {
+            color: #38bdf8;
+            font-weight: 900;
+        }
+
+        .dock-nav-item svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .dock-label {
+            font-size: 10.5px;
+            line-height: 1;
+        }
+
+        .dock-active-glow {
+            position: absolute;
+            bottom: 3px;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 8px #38bdf8;
+            display: none;
+        }
+
+        .dock-nav-item.active .dock-active-glow {
+            display: block;
+        }
+
+        @media (max-width: 540px) {
+            .hero-showcase {
+                min-height: 330px;
+                padding: 20px 18px;
+            }
+            .hero-title {
+                font-size: 24px;
+            }
+            .hero-desc {
+                font-size: 12.5px;
+            }
+            .mini-match-card {
+                min-width: 250px;
+                max-width: 250px;
+            }
+            .cinema-poster-card {
+                min-width: 140px;
+                max-width: 140px;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- SAMI PLUS+ Luxury Top Brand Bar -->
+<header class="sami-brand-topbar" id="samiBrandTopbar">
+<div class="sami-brand-identity">
+<div aria-hidden="true" class="sami-brand-emblem">
+<svg fill="none" height="20" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" viewbox="0 0 24 24" width="20">
+<polygon fill="currentColor" points="5 3 19 12 5 21 5 3"></polygon>
+</svg>
+</div>
+<div class="sami-brand-titles">
+<div class="sami-brand-name-row">
+<span class="sami-brand-en">SAMI PLUS+</span>
+<span class="sami-brand-plus-tag">VIP 4K</span>
+</div>
+<span class="sami-brand-sub" id="samiBrandSubText">سامي بلس • البث المباشر والسينما الفاخرة</span>
+</div>
+</div>
+<!-- Integrated Header Section Navigation Tabs -->
+<nav aria-label="أقسام البث المباشر" class="sami-header-nav" id="mainHeaderNav">
+<button class="sami-header-nav-btn active" data-mode="home" title="الصفحة الرئيسية للسينما والرياضة" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+<span>الرئيسية</span>
+</button>
+<button class="sami-header-nav-btn" data-mode="tv" title="باقات البث التلفزيوني المباشر" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><rect height="15" rx="2" ry="2" width="20" x="2" y="7"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+<span>باقات البث</span>
+</button>
+<button class="sami-header-nav-btn" data-mode="matches" title="جدول المباريات والملخصات" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"></circle><polygon points="12 8 8 11 9.5 15 14.5 15 16 11"></polygon></svg>
+<span>المباريات والملخصات</span>
+</button>
+<button class="sami-header-nav-btn" data-mode="movies" title="قسم الأفلام الشامل" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><rect height="18" rx="2" width="18" x="3" y="3"></rect><path d="M7 3v18M17 3v18M3 12h18"></path></svg>
+<span>الأفلام</span>
+</button>
+<button class="sami-header-nav-btn" data-mode="vod" title="قسم المسلسلات الشامل" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><rect height="15" rx="2" ry="2" width="20" x="2" y="7"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+<span>المسلسلات</span>
+</button>
+<button class="sami-header-nav-btn" data-mode="favorites" title="القنوات المفضلة" type="button">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+<span>المفضلة</span>
+</button>
+</nav>
+<div class="sami-brand-actions">
+<div class="sami-net-pill" id="samiTopNetBadge">
+<span class="sami-net-dot"></span>
+<span id="samiTopNetName">شبكة SHABAB-NET</span>
+</div>
+<button class="fab-theme" id="fabThemeToggle" title="تبديل الوضع الليلي / النهاري">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="5"></circle><line x1="12" x2="12" y1="1" y2="3"></line><line x1="12" x2="12" y1="21" y2="23"></line></svg>
+</button>
+</div>
+</header>
+<main class="main">
+<!-- Unified Cinema Video Player -->
+<!-- =======================================================
+             HOME TAB SECTIONS (الصفحة الرئيسية المتكاملة)
+             ======================================================= -->
+<div id="homeSectionContainer" style="display: flex; flex-direction: column; gap: 20px;">
+<!-- 1. Hero Showcase Banner -->
+<section class="hero-showcase" id="heroShowcase" style="min-height: 480px; border-radius: 26px; position: relative; overflow: hidden; background: radial-gradient(circle at 75% 25%, rgba(14, 165, 233, 0.28) 0%, transparent 60%), radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.2) 0%, transparent 55%), linear-gradient(180deg, rgba(6, 11, 23, 0.3) 0%, rgba(4, 7, 17, 0.92) 80%, #040711 100%), url('https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&amp;fit=crop&amp;w=1800&amp;q=85') center 28%/cover no-repeat; border: 1.5px solid rgba(56, 189, 248, 0.35); box-shadow: 0 25px 65px -12px rgba(0, 0, 0, 0.9), 0 0 35px rgba(14, 165, 233, 0.2); display: flex; flex-direction: column; justify-content: flex-end; padding: 40px 36px;"><div class="hero-content" style="max-width: 760px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 2;"><div class="hero-badge-row" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><span class="hero-tag live" style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.6); color: #fca5a5; padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; gap: 6px;"><span class="live-blink-dot"></span>بث مباشر 4K VIP • قمة الليلة</span><span class="hero-tag cat" style="background: rgba(14, 165, 233, 0.2); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;">🏆 دوري أبطال أوروبا — ربع النهائي</span><span class="hero-tag quality" style="background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5); color: #fbbf24; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;">🌟 صوت سينمائي Atmos 7.1</span></div><h1 class="hero-title" style="font-size: 38px; font-weight: 900; line-height: 1.22; color: #ffffff; letter-spacing: -0.5px; text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9); margin-top: 4px;">ريال مدريد × مانشستر سيتي</h1><p class="hero-desc" style="font-size: 15px; line-height: 1.7; color: #cbd5e1; font-weight: 600; max-width: 680px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);">مواجهة العمالقة النارية المرتقبة على أرضية سانتياغو برنابيو. صراع تكتيكي استثنائي بين أنشيلوتي وجوارديولا لنيل بطاقة نصف النهائي، بصوت المعلق الرياضي عصام الشوالي واستوديو تحليلي مباشر من قلب مدريد.</p><div style="display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: #94a3b8; font-weight: 800; margin-top: 2px;"><span style="display: inline-flex; align-items: center; gap: 5px; color: #38bdf8;">🏟️ ملعب سانتياغو برنابيو</span><span style="display: inline-flex; align-items: center; gap: 5px; color: #34d399;">📺 beIN SPORTS 1 HD Premium</span><span style="display: inline-flex; align-items: center; gap: 5px; color: #fbbf24;">⏱️ الليلة 10:00 م مكة المكرمة</span></div><div class="hero-actions" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px;"><button class="hero-btn watch-now" id="heroWatchNowBtn" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; border-radius: 14px; font-size: 14.5px; font-weight: 900; cursor: pointer; border: none; background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%); color: #ffffff; box-shadow: 0 8px 25px rgba(2, 132, 199, 0.55);"><svg fill="currentColor" height="20" viewbox="0 0 24 24" width="20"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>مشاهدة البث المباشر الآن ▶</span></button><button class="hero-btn details" id="heroDetailsBtn" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 14px; font-size: 13.5px; font-weight: 800; cursor: pointer; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(255, 255, 255, 0.22); color: #e2e8f0; backdrop-filter: blur(12px);"><svg fill="none" height="18" stroke="currentColor" stroke-width="2.3" viewbox="0 0 24 24" width="18"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="16" y2="12"></line><line x1="12" x2="12.01" y1="8" y2="8"></line></svg><span>التشكيلة والإحصائيات 📊</span></button><button class="hero-btn details" style="display: inline-flex; align-items: center; gap: 6px; padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 800; cursor: pointer; background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(255, 255, 255, 0.22); color: #e2e8f0; backdrop-filter: blur(12px);"><span>＋ المفضلة</span></button></div></div><div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 18px; z-index: 2;"><span style="width: 24px; height: 5px; border-radius: 999px; background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></span><span style="width: 8px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.3);"></span><span style="width: 8px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.3);"></span><span style="width: 8px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.3);"></span></div></section>
+<!-- 2. Live Matches Row (المباريات الجارية الآن) -->
+<section class="section-wrap">
+<div class="section-header">
+<div class="section-title-wrap">
+<div class="section-icon-badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4);">⚽</div>
+<h2 class="section-title">المباريات الجارية والقمم المرتقبة</h2>
+</div>
+<span class="section-more-link" onclick="switchAppTab('matches')">جدول كل المباريات ◂</span>
+</div>
+<div class="scroll-row" id="homeMatchesRow">
+<!-- Match 1 -->
+<div class="mini-match-card" onclick="playEventMedia('ريال مدريد × مانشستر سيتي', 'beIN SPORTS 1 HD')">
+<div class="mini-match-header">
+<span style="color:#38bdf8;">🏆 دوري أبطال أوروبا</span>
+<span style="color:#ef4444;font-weight:900;">🔴 د 64' مباشر</span>
+</div>
+<div class="mini-match-teams">
+<div class="mini-team">
+<img alt="ريال مدريد" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbSk1BCHb0wZDW5GH5MWiBDY-zULJui69VTdcvvp9MtFRkBNewNRAIj8GSNPnjMsWNxq9Lh8P0Jo38gOyZOlRaqPffnk-Q7ERzj9jVAOWFO_bpre_mqW7ggA2P0wVISL-b61U_wKuIiIV3xfJPhMGhrEi7BjSCPHr9n8G9YzsbisteXeOqfbiLZ5Qwbd4FHxz268nwZccny-RGoMexYgOrmVt-ucHZkyFkOCRIqvA"/>
+<span class="mini-team-name">ريال مدريد</span>
+</div>
+<div class="mini-score-box">2 : 2</div>
+<div class="mini-team">
+<img alt="مانشستر سيتي" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuArX4SnRaxzwLpiuMTSRGjV3UK3ngHiH1J0OwNPsNaapVH47fGdEVoKhOA6PZlQgjo0Z_ACNgpo3mceMdz4ExyheHiz2uQAv5wSN6dZeOu3KTobnoknxVwoVjNoLcldICwUiE9M4S2hPsUwY3FscXRRH6wGtTiz97W-IZXVn-GQucKCOzLlzCZfHnOCCFFxEoaUD9_1fZ_xa-PK4_G71IXOx0aYfLXrD2MqynHL2Bk"/>
+<span class="mini-team-name">مانشستر سيتي</span>
+</div>
+</div>
+<div class="mini-match-footer">
+<span>📺 beIN SPORTS 1 HD</span>
+<span>🎙️ عصام الشوالي</span>
+</div>
+</div>
+<!-- Match 2 -->
+<div class="mini-match-card" onclick="playEventMedia('برشلونة × باريس سان جيرمان', 'beIN SPORTS 2 HD')">
+<div class="mini-match-header">
+<span style="color:#38bdf8;">🏆 دوري أبطال أوروبا</span>
+<span style="color:#ef4444;font-weight:900;">🔴 د 32' مباشر</span>
+</div>
+<div class="mini-match-teams">
+<div class="mini-team">
+<img alt="برشلونة" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAiF89XGlqXfD4u7URkB4bsgbJELj_C1SAe6F550CndpXdS0G2vhXMyIXi875S1QSSFaZbn0YloyCV_r8UTOthECNGD6IV7MnCOcGQiG6tKuV6M2ScLZDDJ77Z_J9RTkWOieAKnR3ewtUvGjjp4-Tmtza2XZTNyohs0pBDxm8577nlBXJ2i-JOtpMby5pvBoIbPj0Z62VH1UES7dtpBHyNdnKyMar5Jsf9sdJGjh5s"/>
+<span class="mini-team-name">برشلونة</span>
+</div>
+<div class="mini-score-box">1 : 0</div>
+<div class="mini-team">
+<img alt="باريس سان جيرمان" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBfrInMdEzo_nKbGxsVM-wisGD7l98Fti9vHZXmyisWKbF4mtduKlhmgF-EAZ90lxnonZVio5S1atV2MgGSleLKmQpqL9yBnMYQ2vXIyGw6f9IwzAj_oiEQagcVLnCHMMWOiqyRnacTK2kpLJxGNtcmSATpEYY4f_VbxIbiU_nrpDvP_k_i6-GgAmiEC2otOdysf600Ibdobw8j0VwLdLNVmA7brKJPshacNNEtjZw"/>
+<span class="mini-team-name">باريس سان جيرمان</span>
+</div>
+</div>
+<div class="mini-match-footer">
+<span>📺 beIN SPORTS 2 HD</span>
+<span>🎙️ حفيظ دراجي</span>
+</div>
+</div>
+<!-- Match 3 -->
+<div class="mini-match-card" onclick="playEventMedia('الهلال × النصر', 'SSC 1 HD')">
+<div class="mini-match-header">
+<span style="color:#f59e0b;">🇸🇦 دوري روشن السعودي</span>
+<span style="color:#94a3b8;">🕒 09:00 م</span>
+</div>
+<div class="mini-match-teams">
+<div class="mini-team">
+<img alt="الهلال" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJ3wQTDPrzDDKE_dh1WgV6NRHoZDsHl7gqxbEkZy_OBMiqug-Q9IBtECWITUAZjNZdBCosU6gaeZFNdnvVmKA5d9QWjX8HbROr765v9eyU7IXousKpfGiZEo_px9Nyq7ipTywZahfu7622k0RKK76zfVlzo4XvjP8Zl9qzTnyf4HomumFuWlToPCudVfezwh9xg9TLSeDuxgufSiXvkSYsOlEHmvfokDK0ET4tbog"/>
+<span class="mini-team-name">الهلال</span>
+</div>
+<div class="mini-score-box">- : -</div>
+<div class="mini-team">
+<img alt="النصر" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBrDPi7pA4PTMgtZ7u0w-_vyCCJp_MskeLhvmZJpjDEwEDYTSlsiUpWG7jLsDxLmZvK8kNPAcVFGG4-85Rse0QHKlKiDBTHeGELW6Ss1v-aIIYyulz0cOxU4fPTGKyrkeGljty-R7zaZ1L_PUd8r2xARZ3dpvN5SG2dZ3BzhzmBIPB6X-DXQ1qieuNbRoUqnPvmUEtbNSKoG00F_UedZbyuLntB7E6qTwmFNnSCdQQ"/>
+<span class="mini-team-name">النصر</span>
+</div>
+</div>
+<div class="mini-match-footer">
+<span>📺 SSC 1 HD</span>
+<span>🎙️ فارس عوض</span>
+</div>
+</div>
+<!-- Match 4 -->
+<div class="mini-match-card" onclick="playEventMedia('ليفربول × أرسنال', 'beIN SPORTS 3 HD')">
+<div class="mini-match-header">
+<span style="color:#38bdf8;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 الدوري الإنجليزي</span>
+<span style="color:#94a3b8;">🕒 غداً 06:30 م</span>
+</div>
+<div class="mini-match-teams">
+<div class="mini-team">
+<img alt="ليفربول" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJFsGkdoIG43QXsfZOGBMZzYa8W8F5jAt1I68O8TEws2TVbKioar65oVOdi0EjeGqX-8VrPVo10SspGECmWzKC4Sklw6JNhiA_2fK5CpDprJCIa0ablcVs1Ukw8A3iFW1OUeCGZaSnrzimjAzXE1VXTzxBZkuAlkp6BfjVUlVQ6JmmqVqLus3PH5gRtykmQBO5_mQrQ3f1peDbU_IfrT5XCg1tJeuL9_Usj-m8vng"/>
+<span class="mini-team-name">ليفربول</span>
+</div>
+<div class="mini-score-box">- : -</div>
+<div class="mini-team">
+<img alt="أرسنال" class="mini-team-logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1hoTIsmbidztwUgFD4taP8VsxzEf6ke2W7eCrx5Cts_rIDLaE1x_qNaJPOzMGta4LyDHw_RFBBJN9QNmYSjYWDfFIAg3fEMcLQ91blarrbKSpLeHePrdcB8vTMdvI6Tgpn2mgk04ZooaFKBwcjbb1zKqZtVe7xAnob3qzL3wSv5WQba8FMxzLQY4kqxmiYWymizPYprDrAkw5KUaad3yI0u2KPHHKdVLNdHwOTRA"/>
+<span class="mini-team-name">أرسنال</span>
+</div>
+</div>
+<div class="mini-match-footer">
+<span>📺 beIN SPORTS 3 HD</span>
+<span>🎙️ خليل البلوشي</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Trending Movies Row (أحدث وأقوى الأفلام) -->
+<section class="section-wrap">
+<div class="section-header">
+<div class="section-title-wrap">
+<div class="section-icon-badge" style="background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.4);">🎬</div>
+<h2 class="section-title">أحدث وأقوى الأفلام الحصرية (Trending Movies)</h2>
+</div>
+<span class="section-more-link" onclick="switchAppTab('movies')">مكتبة الأفلام كاملة ◂</span>
+</div>
+<div class="scroll-row" id="homeMoviesRow">
+<!-- Movie 1 -->
+<div class="cinema-poster-card" onclick="playEventMedia('فيلم Oppenheimer (2023)', 'سينما 4K VIP')">
+<img alt="Oppenheimer" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDHN0CG4Zg4PNv6EFhY5kutjpsyYICuPWOjMx4QSMTJkpNhb_6dHNR5eSNsmSQiQXpoeErLLJLjjBj6_JL5Ft-ndgMq9AfNkx1s4HVADg_00-HlXeNF_I0halLO2ZPncF31ZalRYzdlXQcc77YZ0WPTY2VpaZBbhUAWkX83O200G2f84MCHiKbWuWrmIyL252-MgVxqNPQ0XmlRC-XiI7Tue6DJUdMbfWdoR1pWxFI"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">4K UHD</span>
+<span class="poster-pill rating">⭐ 8.9</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">Oppenheimer</span>
+<div class="poster-sub">
+<span>دراما / تاريخي</span>
+<span>2023</span>
+</div>
+</div>
+</div>
+<!-- Movie 2 -->
+<div class="cinema-poster-card" onclick="playEventMedia('فيلم Dune: Part Two (2024)', 'سينما 4K VIP')">
+<img alt="Dune 2" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdCN9ZZ-YFchlzaWNgHop-DNldxyTu_S7eekZEHdR4wCOuEi_QPsqnMWDkO_1LV4a-Mqv6v0c4pZBD4xZOu_xZJ7vHjbbw4lTCiGZorDoJ-eMiw3Li1NaayDtBes052WCJDWzSEyb2Ow9SqHcH9_a0xD0Mm1hg8Yo7MO8NioEeh7ADZKdQPVgaLE_fHs8L_IBXaQzJeM8Qcn9KHPKPZ1FLgy9ordUn8o8Gb1hRcyw"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">4K IMAX</span>
+<span class="poster-pill rating">⭐ 8.6</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">Dune: Part Two</span>
+<div class="poster-sub">
+<span>خيال علمي / مغامرة</span>
+<span>2024</span>
+</div>
+</div>
+</div>
+<!-- Movie 3 -->
+<div class="cinema-poster-card" onclick="playEventMedia('فيلم ولاد رزق 3: القاضية', 'سينما FHD')">
+<img alt="ولاد رزق 3" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBX0PEMOokDFddGR4ePztrqXf_1P6k6_C__h7wFVAhfo_tlysHyJz2hMy6bT4v7bt1HVGMKG_RHcMDvwtyP-zBTNMelscABSVSIUvO2fOb-yXOE58zMoCOZfL8zqiXm9IWwVsX9mPGuUs1fMYVzoSQphyRDnpspkTU5SBadTEBzPFNyMZVF5W_5_Cf00VljlR3SgjJLA0Rma_wqI5eNItoGecVgy0zJRbovoB92sAo"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">FHD 1080p</span>
+<span class="poster-pill rating">⭐ 8.4</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">ولاد رزق 3: القاضية</span>
+<div class="poster-sub">
+<span>أكشن عربي</span>
+<span>2024</span>
+</div>
+</div>
+</div>
+<!-- Movie 4 -->
+<div class="cinema-poster-card" onclick="playEventMedia('فيلم The Batman', 'سينما 4K')">
+<img alt="The Batman" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBauZYCLrhUYz61538hlB-l2ZJDuU-U2W0NpXQdKzfIbywnnXukHFCHNZw3PjPq0zHJacIuUZHa9hLCGEaSCXLwSC1g7zb3qJk4JsJvAmuuk4fwpTwvGl_OwST1mVbJwOlVlb9tLVqOCEJh4baRtvTU6WN1UjfNLEQCEvtV0tCKrtvZDJHbG4ogR9RO9r1rVPH4JAerK5yRq4q8pqm8gRl0lo8JY6G9it-sUu9-gSs"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">4K UHD</span>
+<span class="poster-pill rating">⭐ 7.9</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">The Batman</span>
+<div class="poster-sub">
+<span>غموض / حركة</span>
+<span>2022</span>
+</div>
+</div>
+</div>
+<!-- Movie 5 -->
+<div class="cinema-poster-card" onclick="playEventMedia('فيلم Gladiator II', 'سينما 4K VIP')">
+<img alt="Gladiator II" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBURqirqwZsZf83Jx_VlMSOID4A2eIimGwPrGnCFTDsqMRtAeajAIp9nsaW-0TfFE7MXesjgSxtmh9xaFwLebVL4k1fyQybpA-9ZedbS_k00c7pYF5Mmw6QgkrpxKwwnTh1lfUVbhnV8GI34ewFIG4zSMy5ET0WqrI69N6GV3XT-DhQRrPRcc8qMsAOJAvoVBjjNVyoqQ9KPHJ9cQVjmHVUYC8t1XNDeGLnO-OD55k"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">4K HDR</span>
+<span class="poster-pill rating">⭐ 8.2</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">Gladiator II</span>
+<div class="poster-sub">
+<span>ملحمي / إثارة</span>
+<span>2024</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Popular Series Row (المسلسلات الأكثر مشاهدة) -->
+<section class="section-wrap">
+<div class="section-header">
+<div class="section-title-wrap">
+<div class="section-icon-badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4);">📺</div>
+<h2 class="section-title">المسلسلات الأكثر مشاهدة (Popular Series)</h2>
+</div>
+<span class="section-more-link" onclick="switchAppTab('vod')">تصفح كل المسلسلات ◂</span>
+</div>
+<div class="scroll-row" id="homeSeriesRow">
+<!-- Series 1 -->
+<div class="cinema-poster-card" onclick="playEventMedia('مسلسل الحشاشين • الحلقة 1', 'دراما تاريخية')">
+<img alt="الحشاشين" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAd9vhedRU47yyuPQtmoDSP0Yazn4Zu390atIBiUG02snHwZXwK1USriA3NjkxnRzISj5RqwYCbhm_EyjVYEyrUgbl6MSri6-aM32qjx2kVntEBrgaXDPx7BpzxyTOBEoQdBmjQAEiHl3oiEecIbEaFu1ZiNz6BmB9-UYZX9pdBzzm6ghZGaHs2lmbHAx15ejQjIGR4ZbupZUXe9Y6yUiI9sKdRj9H14F3gT3sKFdk"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">30 حلقة</span>
+<span class="poster-pill rating">⭐ 9.1</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">الحشاشين</span>
+<div class="poster-sub">
+<span>تاريخي / تشويق</span>
+<span>الموسم 1</span>
+</div>
+</div>
+</div>
+<!-- Series 2 -->
+<div class="cinema-poster-card" onclick="playEventMedia('مسلسل قيامة عثمان • الموسم 6', 'تاريخي تركي')">
+<img alt="قيامة عثمان" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5Jp1PK_6GrzibjIdH4P44zTdS1f2Ul9k11sot-jcFpsdPAkVi1WWL_U2kTJU8wFckHH3r07aGu5VVnWhmRg1qM28iDwSK1x0Mjlbm5iu9CF1m9ulEVaUDFBAfayvhuE_H6_Zer0QwmFJE9OHwFGs37wH9p6QmW2xvZMyQVCEOdtzN4rYZl-oeIkE6qjOcOobJcq6yLTTo6q5Tqj0IrQ4GpELoo21RI2CnVRjxRtE"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">165+ حلقة</span>
+<span class="poster-pill rating">⭐ 8.7</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">المؤسس عثمان</span>
+<div class="poster-sub">
+<span>تركي مدبلج</span>
+<span>الموسم 6</span>
+</div>
+</div>
+</div>
+<!-- Series 3 -->
+<div class="cinema-poster-card" onclick="playEventMedia('مسلسل House of the Dragon • الموسم 2', 'خيال غربي')">
+<img alt="House of the Dragon" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPwxP4-Pl0-bE-ZFVQEfdxn5s6A5nu9ORRJm9L4AfCOpWGl20Mkro7-huGN9CPDE2vxB-TbNXE4uZ95Xc6CXi0mGyWNGzG6HBTFGPPa39Cv_LTfIH5ndjm0jnb9GP8kipx-mQO23pd98ELTKz3lbJGxE9wyuMwW1v6Z-sGW7Eck9K92uW1efy8mJ44MJLTYo5KOaw8fvlpGBotUmDimXsfWTXf97href_dLeTotUA"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">4K HDR</span>
+<span class="poster-pill rating">⭐ 8.8</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">House of the Dragon</span>
+<div class="poster-sub">
+<span>فانتازيا / صراع</span>
+<span>الموسم 2</span>
+</div>
+</div>
+</div>
+<!-- Series 4 -->
+<div class="cinema-poster-card" onclick="playEventMedia('مسلسل صلاح الدين الأيوبي', 'تاريخي')">
+<img alt="صلاح الدين الأيوبي" class="cinema-poster-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDfjafp1GcPkfV4mTY9VsuX5bTPSl_V8aUlq93e8tBQkVoH4AnTM4ShEVkYVb7Qx_ddveUuiEuXY6cRgu7LBhsYkyJvMZ4pIGPzrMlUH81y1y3dFBpPxY4-4M9MNz5hinA_Hjnfv_sibJVPTizUMNrguABCqkmWcNcZx9XHClgWxZvRMv2VItngrnZB6wHtLVbYDQl3kWLiTibCADQN28lv3ykIlQYcVg58qqAoets"/>
+<div class="poster-top-pills">
+<span class="poster-pill quality">FHD</span>
+<span class="poster-pill rating">⭐ 8.5</span>
+</div>
+<div class="poster-overlay">
+<span class="poster-title">فاتح القدس صلاح الدين</span>
+<div class="poster-sub">
+<span>تاريخي وإسلامي</span>
+<span>الموسم 2</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Top Live Channels (القنوات التلفزيونية الأكثر طلباً) -->
+<section class="section-wrap">
+<div class="section-header">
+<div class="section-title-wrap">
+<div class="section-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);">📡</div>
+<h2 class="section-title">القنوات التلفزيونية الأكثر طلباً (Top Live Channels)</h2>
+</div>
+<span class="section-more-link" onclick="switchAppTab('tv')">كل باقات التلفزيون (265) ◂</span>
+</div>
+<div class="scroll-row" id="homeChannelsRow">
+<!-- Channel 1 -->
+<div class="fast-ch-card" onclick="playEventMedia('beIN SPORTS 1 HD', 'بث رياضي مباشر 4K')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#38bdf8;font-size:12px;">beIN 1</span>
+</div>
+<span class="fast-ch-name">beIN SPORTS 1</span>
+<span class="fast-ch-badge">4K • FHD • HD</span>
+</div>
+<!-- Channel 2 -->
+<div class="fast-ch-card" onclick="playEventMedia('beIN SPORTS 2 HD', 'بث رياضي مباشر 4K')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#38bdf8;font-size:12px;">beIN 2</span>
+</div>
+<span class="fast-ch-name">beIN SPORTS 2</span>
+<span class="fast-ch-badge">4K • FHD • HD</span>
+</div>
+<!-- Channel 3 -->
+<div class="fast-ch-card" onclick="playEventMedia('SSC 1 HD الرياضية', 'دوري روشن السعودي')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#10b981;font-size:12px;">SSC 1</span>
+</div>
+<span class="fast-ch-name">SSC 1 HD</span>
+<span class="fast-ch-badge" style="color:#10b981;">FHD • HD</span>
+</div>
+<!-- Channel 4 -->
+<div class="fast-ch-card" onclick="playEventMedia('الكأس 1 HD', 'بطولات آسيا والخليج')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#f59e0b;font-size:12px;">الكأس</span>
+</div>
+<span class="fast-ch-name">الكأس 1 HD</span>
+<span class="fast-ch-badge" style="color:#f59e0b;">FHD • HD</span>
+</div>
+<!-- Channel 5 -->
+<div class="fast-ch-card" onclick="playEventMedia('MBC 1 HD', 'ترفيه عربي')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#ec4899;font-size:12px;">MBC 1</span>
+</div>
+<span class="fast-ch-name">MBC 1 HD</span>
+<span class="fast-ch-badge" style="color:#ec4899;">HD • SD</span>
+</div>
+<!-- Channel 6 -->
+<div class="fast-ch-card" onclick="playEventMedia('ناشيونال جيوغرافيك أبوظبي', 'وثائقيات')">
+<div class="fast-ch-logo-wrap">
+<span style="font-weight:900;color:#eab308;font-size:11px;">Nat Geo</span>
+</div>
+<span class="fast-ch-name">ناشيونال أبوظبي</span>
+<span class="fast-ch-badge" style="color:#eab308;">HD عالي النقاء</span>
+</div>
+</div>
+</section>
+<section class="section-wrap" style="margin-top: 10px;"><div class="section-header"><div class="section-title-wrap"><div class="section-icon-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">💎</div><h2 class="section-title">مميزات اشتراك SAMI PLUS+ VIP</h2></div></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 6px;"><div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);"><div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">⚡</div><div><h3 style="font-size: 14px; font-weight: 900; color: #fff; margin-bottom: 4px;">بث فائق السرعة 4K HDR</h3><p style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">سيرفرات فائقة الاستقرار دون تقطيع مع تقنية التكيف التلقائي للسرعة.</p></div></div><div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);"><div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">🛡️</div><div><h3 style="font-size: 14px; font-weight: 900; color: #fff; margin-bottom: 4px;">بدون إعلانات تجارية</h3><p style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">تجربة مشاهدة نقية 100% لكافة المباريات والأفلام والمسلسلات الحصرية.</p></div></div><div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);"><div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">📉</div><div><h3 style="font-size: 14px; font-weight: 900; color: #fff; margin-bottom: 4px;">تقنية توفير بيانات الإنترنت</h3><p style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">ترميز H.265 يوفر 50% من استهلاك الباقة مع الحفاظ على أعلى نقاء للصورة.</p></div></div><div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);"><div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.35); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">📺</div><div><h3 style="font-size: 14px; font-weight: 900; color: #fff; margin-bottom: 4px;">دعم جميع الشاشات والأجهزة</h3><p style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">متوافق مع الهواتف الذكية، الحواسيب اللوحية، وشاشات Smart TV المتطورة.</p></div></div></div></section></div>
+</main>
+<!-- Bottom Navigation Dock -->
+<nav class="bottom-dock-nav" id="bottomDockNav">
+<button class="dock-nav-item active" onclick="switchAppTab('home')" type="button">
+<svg fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+<span class="dock-label">الرئيسية</span>
+<span class="dock-active-glow"></span>
+</button>
+<button class="dock-nav-item" onclick="switchAppTab('tv')" type="button">
+<svg fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24"><rect height="15" rx="2" ry="2" width="20" x="2" y="7"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+<span class="dock-label">باقات البث</span>
+<span class="dock-active-glow"></span>
+</button>
+<button class="dock-nav-item" onclick="switchAppTab('matches')" type="button">
+<svg fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="12 8 8 11 9.5 15 14.5 15 16 11"></polygon></svg>
+<span class="dock-label">المباريات</span>
+<span class="dock-active-glow"></span>
+</button>
+<button class="dock-nav-item" onclick="switchAppTab('movies')" type="button">
+<svg fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24"><rect height="18" rx="2" width="18" x="3" y="3"></rect><path d="M7 3v18M17 3v18M3 12h18"></path></svg>
+<span class="dock-label">الأفلام</span>
+<span class="dock-active-glow"></span>
+</button>
+<button class="dock-nav-item" onclick="switchAppTab('vod')" type="button">
+<svg fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24"><rect height="15" rx="2" ry="2" width="20" x="2" y="7"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+<span class="dock-label">المسلسلات</span>
+<span class="dock-active-glow"></span>
+</button>
+</nav>
+<!-- App JavaScript Logic -->
+<script>
+        const API_BASE = "https://samilive1.ai.studio";
+        const videoElement = document.getElementById('mainVideoPlayer');
+        const activeChannelTitle = document.getElementById('activeChannelTitle');
+        const playerStatusText = document.getElementById('playerStatusText');
+
+        // Play Selected Event in Player
+        function playEventMedia(title, metaInfo) {
+            if (activeChannelTitle) activeChannelTitle.textContent = title;
+            if (playerStatusText) playerStatusText.textContent = `يعمل الآن • ${metaInfo || 'جودة فائقة 4K'}`;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            
+            // Demo playback or connect with actual HLS stream
+            if (videoElement) {
+                videoElement.play().catch(() => {});
+            }
+        }
+
+        // Hero Buttons Connect
+        document.getElementById('heroWatchNowBtn').addEventListener('click', () => {
+            playEventMedia('ريال مدريد × مانشستر سيتي • بث مباشر', 'قمة دوري أبطال أوروبا 4K VIP');
+        });
+
+        document.getElementById('heroDetailsBtn').addEventListener('click', () => {
+            alert('📊 تفاصيل القمة المرتقبة:\n• البطولة: دوري أبطال أوروبا (ربع النهائي)\n• الملعب: سانتياغو برنابيو، مدريد\n• الحكم: فرانسوا ليتكسييه\n• المعلق: عصام الشوالي\n• القنوات: beIN SPORTS 1 HD');
+        });
+
+        // App Navigation Switcher
+        function switchAppTab(tabMode) {
+            // Update Top Header Tabs & Dock
+            document.querySelectorAll('.sami-header-nav-btn, .dock-nav-item').forEach(btn => {
+                const mode = btn.dataset.mode || btn.getAttribute('onclick')?.match(/'([^']+)'/)?.[1];
+                if (mode === tabMode) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            const homeContainer = document.getElementById('homeSectionContainer');
+            if (tabMode === 'home') {
+                if (homeContainer) homeContainer.style.display = 'flex';
+            } else {
+                // In full integration with live (9).html, this delegates to existing loadTopicsAndChannels / loadDailySportMatches
+                if (homeContainer) homeContainer.style.display = 'none';
+                console.log('Switched to mode:', tabMode);
+            }
+        }
+
+        // Theme Toggle
+        document.getElementById('fabThemeToggle').addEventListener('click', () => {
+            document.body.classList.toggle('light-theme');
+        });
+
+        // Video Play/Pause Toggle
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        if (playPauseBtn && videoElement) {
+            playPauseBtn.addEventListener('click', () => {
+                if (videoElement.paused) {
+                    videoElement.play();
+                } else {
+                    videoElement.pause();
+                }
+            });
+        }
+    </script>
+</body>
+</html>

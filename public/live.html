@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>SAMI PLUS+ | سامي بلس — البث المباشر الرياضي - شبكة SHABAB-NET اللاسلكية</title>
+    <link rel="preconnect" href="https://samilive1.ai.studio" crossorigin>
+    <link rel="preconnect" href="https://images.weserv.nl" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="fonts/fonts.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="css/live-styles.css?v=20261109_noauto">
+    <script defer src="js/hls.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@latest';s.async=true;document.head.appendChild(s);"></script>
+</head>
+<body class="home-mode">
+
+    <!-- SAMI PLUS+ Luxury Top Brand Bar -->
+    <header class="sami-brand-topbar" id="samiBrandTopbar">
+        <div class="sami-brand-identity">
+            <div class="sami-brand-emblem" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"></polygon>
+                </svg>
+            </div>
+            <div class="sami-brand-titles">
+                <div class="sami-brand-name-row">
+                    <span class="sami-brand-en">SAMI PLUS+</span>
+                    <span class="sami-brand-plus-tag">VIP 4K</span>
+                </div>
+                <span class="sami-brand-sub" id="samiBrandSubText">سامي بلس • البث المباشر والترفيه الفاخر</span>
+            </div>
+        </div>
+
+        <!-- Integrated Header Section Navigation Tabs -->
+        <nav class="sami-header-nav" id="mainHeaderNav" aria-label="أقسام البث المباشر">
+            <button type="button" class="sami-header-nav-btn active" data-mode="home" title="الصفحة الرئيسية للبث والترفيه">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>الرئيسية</span>
+            </button>
+
+            <button type="button" class="sami-header-nav-btn" data-mode="tv" title="باقات البث التلفزيوني المباشر">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect>
+                    <polyline points="17 2 12 7 7 2"></polyline>
+                </svg>
+                <span>باقات البث</span>
+            </button>
+
+            <button type="button" class="sami-header-nav-btn" data-mode="matches" title="جدول المباريات والملخصات">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="12 8 8 11 9.5 15 14.5 15 16 11"></polygon>
+                    <path d="M12 2v6"></path>
+                    <path d="M12 18v4"></path>
+                    <path d="m4.93 4.93 4.24 3.07"></path>
+                    <path d="m14.83 8 4.24-3.07"></path>
+                    <path d="m14.83 16 4.24 3.07"></path>
+                    <path d="m4.93 19.07 4.24-3.07"></path>
+                </svg>
+                <span>المباريات والملخصات</span>
+            </button>
+
+            <button type="button" class="sami-header-nav-btn" data-mode="movies" title="قسم الأفلام الشامل من المصدرين">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                    <path d="M7 3v18"></path>
+                    <path d="M17 3v18"></path>
+                    <path d="M3 12h18"></path>
+                    <path d="M3 7.5h4"></path>
+                    <path d="M3 16.5h4"></path>
+                    <path d="M17 7.5h4"></path>
+                    <path d="M17 16.5h4"></path>
+                </svg>
+                <span>الأفلام</span>
+            </button>
+
+            <button type="button" class="sami-header-nav-btn" data-mode="vod" title="قسم المسلسلات الشامل من المصدرين">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect>
+                    <polyline points="17 2 12 7 7 2"></polyline>
+                </svg>
+                <span>المسلسلات</span>
+            </button>
+
+            <button type="button" class="sami-header-nav-btn" data-mode="favorites" title="القنوات المفضلة المحفوظة">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span>المفضلة</span>
+            </button>
+        </nav>
+
+        <div class="sami-brand-actions">
+            <button type="button" class="sami-header-search-btn" id="samiHeaderSearchBtn" title="بحث شامل فوري" aria-label="بحث شامل فوري">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <span class="sami-search-btn-label">بحث</span>
+            </button>
+            <button class="fab-theme" id="fabThemeToggle" title="تبديل الوضع الليلي / النهاري" aria-label="تبديل الوضع الليلي / النهاري">
+                <svg id="themeIcon" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Full-Screen Glassmorphic Search Overlay with Live Autocomplete Suggestions -->
+    <div class="sami-glass-search-overlay" id="samiGlassSearchOverlay" aria-hidden="true">
+        <div class="sami-glass-search-dialog" role="dialog" aria-label="البحث الذكي الشامل">
+            <div class="sami-glass-input-bar">
+                <svg class="sami-glass-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" class="sami-glass-search-input" id="samiGlassSearchInput" placeholder="ابحث فوراً عن فيلم، مسلسل، قناة مباشرة، أو مباراة..." autocomplete="off">
+                <button type="button" class="sami-glass-clear-btn" id="samiGlassSearchClear">مسح</button>
+                <button type="button" class="sami-glass-close-btn" id="samiGlassSearchCloseBtn">✕ إغلاق</button>
+            </div>
+
+            <!-- Category Filter Chips -->
+            <div class="sami-glass-filters-row" id="samiGlassFilterPills">
+                <button type="button" class="sami-glass-filter-chip active" data-glass-filter="all"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>الكل</button>
+                <button type="button" class="sami-glass-filter-chip" data-glass-filter="tv"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="20" height="15" x="2" y="7" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>القنوات</button>
+                <button type="button" class="sami-glass-filter-chip" data-glass-filter="matches"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 3.07"/><path d="m14.83 8 4.24-3.07"/><path d="M12 2v6"/><polygon points="12 8 8 11 9.5 15 14.5 15 16 11"/></svg>المباريات</button>
+                <button type="button" class="sami-glass-filter-chip" data-glass-filter="movies"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 12h18"/></svg>الأفلام</button>
+                <button type="button" class="sami-glass-filter-chip" data-glass-filter="vod"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><polygon points="6 3 20 12 6 21 6 3"/><line x1="2" x2="2" y1="3" y2="21"/></svg>المسلسلات</button>
+            </div>
+
+            <!-- Quick Trending Search Tags -->
+            <div class="sami-glass-quick-tags" id="samiGlassQuickTags">
+                <span style="font-size:11px;font-weight:800;color:#64748b;">بحث سريع:</span>
+                <button type="button" class="sami-glass-tag-btn" data-tag="بي إن سبورت">بي إن سبورت</button>
+                <button type="button" class="sami-glass-tag-btn" data-tag="الكاس">الكاس HD</button>
+                <button type="button" class="sami-glass-tag-btn" data-tag="ثمانية">ثمانية</button>
+                <button type="button" class="sami-glass-tag-btn" data-tag="أكشن">أفلام</button>
+                <button type="button" class="sami-glass-tag-btn" data-tag="مسلسل">مسلسلات</button>
+            </div>
+
+            <!-- Suggestions Header -->
+            <div class="sami-glass-suggestions-head">
+                <span id="samiGlassSuggestionsTitle"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>اقتراحات فورية (اكتب للبحث اللحظي)</span>
+                <span id="samiGlassSuggestionsCount" style="color:#38bdf8;"></span>
+            </div>
+
+            <!-- Live Suggestions Scrollable List -->
+            <div class="sami-glass-suggestions-list" id="samiGlassSuggestionsList"></div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="main">
+
+        <!-- =======================================================
+             HOME TAB SECTIONS (الصفحة الرئيسية المتكاملة للزائر)
+             ======================================================= -->
+        <div id="homeSectionContainer">
+            <!-- 1. Hero Showcase Banner -->
+            <section class="hero-showcase" id="heroShowcase">
+                <!-- 1. Floating Dynamic Posters Matrix Background -->
+                <div class="hero-matrix-container" id="heroMatrixContainer">
+                    <!-- Row 1: Drifts left -->
+                    <div class="hero-poster-track drift-left">
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/2cxhvwyEwRlysAmRH4iodkvo0z5.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <!-- Clones for seamless infinite loop -->
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/2cxhvwyEwRlysAmRH4iodkvo0z5.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                    </div>
+                    <!-- Row 2: Drifts right -->
+                    <div class="hero-poster-track drift-right">
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <!-- Clones for seamless infinite loop -->
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                    </div>
+                    <!-- Row 3: Drifts left -->
+                    <div class="hero-poster-track drift-left">
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1518604666860-9ed391f76460?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/velWPhVMQeQKcxggNEU8YmIo52R.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <!-- Clones for seamless infinite loop -->
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1518604666860-9ed391f76460?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/velWPhVMQeQKcxggNEU8YmIo52R.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="poster" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                        <div class="hero-poster-item"><img alt="match" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=null;this.src='/1.webp'"></div>
+                    </div>
+                </div>
+
+                <!-- Vignette / Contrast Overlays (Soft center spotlight + seamless top & bottom blend) -->
+                <div class="hero-vignette-overlay" style="position: absolute; inset: 0; background: radial-gradient(ellipse 85% 75% at 50% 46%, rgba(11, 17, 32, 0.58) 0%, rgba(15, 23, 42, 0.42) 60%, rgba(11, 17, 32, 0.78) 100%), linear-gradient(180deg, rgba(11, 17, 32, 0.86) 0%, rgba(15, 23, 42, 0.28) 30%, rgba(15, 23, 42, 0.34) 70%, rgba(11, 17, 32, 0.90) 100%); z-index: 2; pointer-events: none;"></div>
+                <div style="position: absolute; top: 18%; right: 12%; width: 360px; height: 280px; background: radial-gradient(circle, rgba(14, 165, 233, 0.12) 0%, transparent 70%); filter: blur(65px); pointer-events: none; z-index: 2;"></div>
+                <div style="position: absolute; bottom: 12%; left: 12%; width: 340px; height: 260px; background: radial-gradient(circle, rgba(245, 158, 11, 0.08) 0%, transparent 65%); filter: blur(60px); pointer-events: none; z-index: 2;"></div>
+
+                <!-- 2. Foreground Content (Centered / Balanced Luxury Hero Showcase) -->
+                <div class="hero-fg-wrapper">
+                    <!-- Badge Pill -->
+                    <div class="hero-top-badge-pill">
+                        <span class="live-blink-dot" style="width: 7px; height: 7px; background: #38bdf8; box-shadow: 0 0 10px #38bdf8; flex-shrink: 0;"></span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 12h18"/></svg>
+                        <span>الشاشة السينمائية الحية • بوابة الترفيه والملاعب</span>
+                    </div>
+
+                    <!-- Main Headline -->
+                    <h1 class="hero-main-headline">
+                        أهلاً بك في استراحة <span id="heroDynamicNetName">شبكة شباب</span>
+                    </h1>
+
+                    <!-- Subtitle -->
+                    <p class="hero-main-subtitle">
+                        تجربة ترفيهية سينمائية ورياضية حصرية فائقة السرعة — بإدارة وتطوير <span style="color: #fbbf24; font-weight: 900;">SAMI PLUS+</span>
+                    </p>
+
+                    <!-- 3. Luxury Quick Action CTA (Single primary action button) -->
+                    <div class="hero-cta-group" style="justify-content: center; margin-top: 10px;">
+                        <button class="hero-cta-primary" id="heroWatchNowBtn" onclick="switchAppTab('movies')" type="button" style="max-width: 320px; width: 100%;">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="none" style="display:inline-block;vertical-align:-3px;margin-left:6px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                            <span>استكشف البث المباشر والأفلام</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 1.5 Quick Search & Filter Bar (شريط البحث والفلترة السريع في أعلى الرئيسية) -->
+            <div class="home-quick-search-wrap" id="homeQuickSearchWrap">
+                <div class="home-search-input-box">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" id="homeQuickSearchInput" placeholder="ابحث فوراً عن فيلم، مسلسل، قناة، أو مباراة..." autocomplete="off">
+                    <button type="button" class="home-search-clear-btn" id="homeQuickSearchClearBtn">✕ مسح</button>
+                </div>
+                <div class="home-filter-pills" id="homeQuickFilterPills">
+                    <button type="button" class="home-filter-pill active" data-home-filter="all"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>الكل</button>
+                    <button type="button" class="home-filter-pill" data-home-filter="tv"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="20" height="15" x="2" y="7" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>القنوات</button>
+                    <button type="button" class="home-filter-pill" data-home-filter="matches"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 3.07"/><path d="m14.83 8 4.24-3.07"/><path d="M12 2v6"/><polygon points="12 8 8 11 9.5 15 14.5 15 16 11"/></svg>المباريات</button>
+                    <button type="button" class="home-filter-pill" data-home-filter="movies"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 12h18"/></svg>الأفلام</button>
+                    <button type="button" class="home-filter-pill" data-home-filter="vod"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><polygon points="6 3 20 12 6 21 6 3"/><line x1="2" x2="2" y1="3" y2="21"/></svg>المسلسلات</button>
+                </div>
+            </div>
+
+            <!-- Instant Search Results Row on Home (يظهر فوراً عند الكتابة في البحث السريع) -->
+            <section class="section-wrap" id="homeInstantSearchSection" style="display:none;">
+                <div class="section-header">
+                    <div class="section-title-wrap">
+                        <div class="section-icon-badge" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+                        <h2 class="section-title" id="homeInstantSearchTitle">نتائج البحث السريع</h2>
+                    </div>
+                    <span class="section-more-link" id="homeCloseInstantSearchBtn">إغلاق النتائج ✕</span>
+                </div>
+                <div class="scroll-row" id="homeInstantSearchRow"></div>
+            </section>
+
+
+
+            <!-- 2. Live Matches Row (المباريات الجارية والقمم المرتقبة - بيانات حقيقية 100%) -->
+            <section class="section-wrap" id="homeMatchesSectionWrap">
+                <div class="section-header">
+                    <div class="section-title-wrap">
+                        <div class="section-icon-badge" style="background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 3.07"/><path d="m14.83 8 4.24-3.07"/><path d="M12 2v6"/><polygon points="12 8 8 11 9.5 15 14.5 15 16 11"/></svg></div>
+                        <h2 class="section-title">مباريات اليوم</h2>
+                    </div>
+                    <span class="section-more-link" onclick="window.switchAppTab('matches')">جدول كل المباريات ◂</span>
+                </div>
+                <div class="scroll-row" id="homeMatchesRow">
+                    <div class="mini-match-card" style="display:flex;align-items:center;justify-content:center;min-height:138px;color:#94a3b8;font-weight:800;font-size:13px;">
+                        جاري تحميل جدول المباريات الحقيقي من السيرفر...
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Top Live Channels (القنوات التلفزيونية المباشرة في الأعلى بشعارات زجاجية مضيئة) -->
+            <section class="section-wrap" id="homeChannelsSectionWrap">
+                <div class="section-header">
+                    <div class="section-title-wrap">
+                        <div class="section-icon-badge" style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="15" x="2" y="7" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></div>
+                        <h2 class="section-title">القنوات التلفزيونية الأكثر طلباً</h2>
+                    </div>
+                    <span class="section-more-link" id="homeAllChannelsLink" onclick="window.switchAppTab('tv')">كل باقات التلفزيون ◂</span>
+                </div>
+                <div class="scroll-row" id="homeChannelsRow">
+                    <div style="padding:24px;color:#94a3b8;font-weight:800;font-size:13px;">⏳ جاري جلب القنوات التلفزيونية المباشرة...</div>
+                </div>
+            </section>
+
+            <!-- 4. حاوية الـ 11 باقة الكاملة (الصف الأول Top 10 اليوم + باقي الباقات بعناوين نظيفة) -->
+            <div id="home11VodBouquetsRowsContainer" style="display:flex;flex-direction:column;gap:26px;"></div>
+
+            <!-- 5. Slim Luxury Footer Strip (شريط سفلي نحيف وأنيق بدلاً من البطاقات الترويجية الضخمة) -->
+            <div class="sami-slim-vip-strip">
+                <span class="vip-pill">SAMI PLUS+ VIP 4K</span>
+                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-left:3px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>بث فائق السرعة بدون إعلانات</span>
+                <span>•</span>
+                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-left:3px;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>تقنية H.265 لتوفير 50% من البيانات</span>
+                <span>•</span>
+                <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;margin-left:3px;"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>متوافق مع كافة الشاشات والهواتف</span>
+            </div>
+        </div>
+
+        <!-- Player Deck Arena -->
+        <section class="player-deck">
+            <!-- Top HUD Bar with Quick Channel Switchers -->
+            <div class="player-top-bar">
+                <div class="active-ch-info">
+                    <button class="ch-quick-nav-btn" id="prevChannelTopBtn" title="القناة السابقة">
+                        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                    <div class="active-ch-pill" id="activeChannelBadge">
+                        <span class="live-blink-dot"></span>
+                        <span id="activeChannelTitle">beIN SPORTS 1 HD</span>
+                    </div>
+                    <button class="ch-quick-nav-btn" id="nextChannelTopBtn" title="القناة التالية">
+                        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <span class="active-ch-stream-id" id="activeStreamLabel"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align: -1px; margin-left: 4px;"><path d="M2 12h20"/><path d="M7 12a5 5 0 0 1 10 0"/><path d="M4 12a8 8 0 0 1 16 0"/></svg>بث مباشر مستقر</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div class="viewers-badge">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span id="viewersCount">1,482</span>
+                        <span class="viewers-label">مشاهد</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Player Display with 16:9 Screen -->
+            <div class="video-container" id="videoContainer">
+                <div class="ambient-glow-backdrop" id="ambientGlow"></div>
+                <video id="mainVideoPlayer" autoplay playsinline webkit-playsinline autopictureinpicture preload="auto" poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'%3E%3Crect width='100%25' height='100%25' fill='%230a1428'/%3E%3Ccircle cx='640' cy='360' r='54' fill='rgba(56,189,248,0.18)'/%3E%3Cpolygon points='625,335 668,360 625,385' fill='%2338bdf8'/%3E%3C/svg%3E"></video>
+                <video id="standbyVideoPlayer" muted playsinline webkit-playsinline preload="auto" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:3;display:block;object-fit:contain;background:transparent;opacity:0;pointer-events:none;transition:opacity 0.14s ease;"></video>
+
+                <!-- Double-Tap Seek Ripples (YouTube / Netflix style for Touch & Click) -->
+                <div class="double-tap-zone double-tap-left" id="doubleTapLeft">
+                    <div class="double-tap-ripple" id="doubleTapLeftRipple">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+                        <span>10- ثوانٍ</span>
+                    </div>
+                </div>
+                <div class="double-tap-zone double-tap-right" id="doubleTapRight">
+                    <div class="double-tap-ripple" id="doubleTapRightRipple">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+                        <span>10+ ثوانٍ</span>
+                    </div>
+                </div>
+
+                <!-- Floating Iframe VOD notice banner -->
+                <div class="iframe-vod-hint hidden" id="iframeVodHint">
+                    <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align: -2px; margin-left: 5px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>يتم العرض عبر سيرفر مدمج: استخدم أدوات التقديم والتأخير الموجودة داخل شاشة الفيديو، أو بدّل السيرفر من قائمة الجودات أدناه.</span>
+                </div>
+
+                <!-- Touch Swipe HUD Indicator -->
+                <div class="swipe-hud-overlay" id="swipeHUD">
+                    <span class="swipe-hud-icon" id="swipeHUDIcon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </span>
+                    <span id="swipeHUDText">اسحب للتبديل بين القنوات</span>
+                </div>
+
+                <!-- Center Touch Play / Pause Overlay -->
+                <div class="center-play-overlay" id="centerPlayOverlay">
+                    <button class="center-play-btn" id="centerPlayBtn" aria-label="تشغيل / إيقاف">
+                        <svg id="centerPlayIcon" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"></polygon></svg>
+                    </button>
+                </div>
+
+                <!-- Buffering / Loading Overlay (Shows 1.webp Cover + Center Spinner Ring + Bottom Status Pill) -->
+                <div class="video-overlay-state" id="videoBufferingOverlay">
+                    <div class="center-loading-ring-wrap">
+                        <div class="center-loading-ring" aria-label="جاري التحميل"></div>
+                    </div>
+                    <div class="buffering-hud-pill">
+                        <div class="spinner"></div>
+                        <div class="buffering-hud-text">
+                            <div class="overlay-title" id="bufferingOverlayTitle">جاري تحميل البث المباشر...</div>
+                            <div class="overlay-desc" id="bufferingOverlayDesc">يتم الآن الاتصال بسيرفر البث وتجهيز الصورة...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error Fallback Overlay -->
+                <div class="video-overlay-state hidden" id="videoErrorOverlay">
+                    <div style="margin-bottom: 10px; color: #ef4444;">
+                        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </div>
+                    <div class="overlay-title" id="errorOverlayTitle">تعذر تشغيل هذا الرابط المباشر حالياً</div>
+                    <div class="overlay-desc" id="errorOverlayDesc">
+                        قد يكون هذا البث متوقف مؤقتاً من المصدر الخارجي أو بحاجة لتحديث. يمكنك تجربة قناة أخرى من الـ 9 قنوات أدناه أو إعادة المحاولة.
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="overlay-btn" id="retryStreamBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align: -2px; margin-left: 4px;"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>إعادة المحاولة</button>
+                        <button class="overlay-btn" style="background: rgba(255,255,255,0.15);" id="nextChannelBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align: -2px; margin-left: 4px;"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>القناة التالية</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Smart VOD Timeline / Scrubber Bar (Shows automatically for Movies & Series) -->
+            <div class="vod-scrubber-wrap" id="vodScrubberWrap">
+                <span class="vod-time-label" id="vodCurrentTime">00:00</span>
+                <div class="vod-scrubber-track" id="vodScrubberTrack" role="slider" aria-label="شريط تقديم وتأخير الفيديو" tabindex="0">
+                    <div class="vod-scrubber-buffer" id="vodScrubberBuffer"></div>
+                    <div class="vod-scrubber-played" id="vodScrubberPlayed"></div>
+                    <div class="vod-scrubber-thumb" id="vodScrubberThumb"></div>
+                    <div class="vod-scrubber-tooltip" id="vodScrubberTooltip">00:00</div>
+                </div>
+                <span class="vod-time-label" id="vodDuration">--:--</span>
+            </div>
+
+            <!-- Bottom Custom Controls Bar -->
+            <div class="player-bottom-controls">
+                <div class="controls-group-left">
+                    <button class="control-action-btn primary-play" id="playPauseBtn" title="تشغيل / إيقاف (مسافة)">
+                        <svg id="playPauseIcon" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"></polygon></svg>
+                    </button>
+
+                    <!-- VOD Seek Backward 10s Button -->
+                    <button class="control-action-btn vod-control-btn" id="seekBackBtn" title="ترجيع 10 ثوانٍ (J / ←)">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M12 5V2L8 6l4 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="currentColor"/>
+                            <text x="12" y="15.5" font-size="6.8" font-weight="900" text-anchor="middle" fill="#030712" stroke="none" font-family="sans-serif">10</text>
+                        </svg>
+                    </button>
+
+                    <!-- VOD Seek Forward 10s Button -->
+                    <button class="control-action-btn vod-control-btn" id="seekForwardBtn" title="تقديم 10 ثوانٍ (L / →)">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M12 5V2l4 4-4 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" fill="currentColor"/>
+                            <text x="12" y="15.5" font-size="6.8" font-weight="900" text-anchor="middle" fill="#030712" stroke="none" font-family="sans-serif">10</text>
+                        </svg>
+                    </button>
+
+                    <button class="control-action-btn" id="reloadStreamBtn" title="تحديث وتزامن البث">
+                        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 21h5v-5"></path></svg>
+                    </button>
+                    <div class="volume-control-wrap">
+                        <button class="control-action-btn" id="volumeMuteBtn" title="كتم الصوت (M)">
+                            <svg id="volumeIcon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                        </button>
+                        <input type="range" class="volume-slider desktop-only" id="volumeRange" min="0" max="1" step="0.05" value="1">
+                    </div>
+                    <div class="iframe-mode-badge" id="iframeModeBadge" style="display: none; align-items: center; gap: 6px; font-size: 11px; color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); padding: 5px 10px; border-radius: 999px;">
+                        <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align:-2px;margin-left:4px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>الصوت والتشغيل مدمج بالشاشة</span>
+                    </div>
+                </div>
+
+                <div class="controls-group-right">
+                    <div class="stream-status-indicator desktop-only">
+                        <span class="live-dot" style="background:#10b981; box-shadow:0 0 8px #10b981;"></span>
+                        <span id="playerStatusText">مباشر</span>
+                    </div>
+
+                    <!-- Video Quality Resolution Select -->
+                    <div class="quality-select-wrapper">
+                        <select class="quality-select" id="streamQualitySelect" title="اختيار جودة البث">
+                            <option value="srv_0" selected>HD 720p</option>
+                        </select>
+                        <span class="quality-arrow">▾</span>
+                    </div>
+
+                    <button class="control-action-btn" id="pipToggleBtn" title="إخراج المشغل خارج المتصفح (صورة داخل صورة)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.5v5H3m-1-6 6 6m13 0v-3c0-1.16-.84-2-2-2h-7m-9 9v2c0 1.05.95 2 2 2h3"/><rect width="10" height="7" x="12" y="13.5" rx="2"/></svg>
+                    </button>
+                    <button class="control-action-btn fullscreen-btn" id="fullScreenBtn" title="ملء الشاشة (F)">
+                        <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Server / Quality Sources Strip for Active Stream (SD / HD / 4K) -->
+            <div class="quick-channels-strip" id="serverSourcesStrip" style="display: none; margin: 0; padding: 8px 16px; background: rgba(10, 15, 29, 0.85); border-top: 1px solid rgba(255, 255, 255, 0.08);"></div>
+        </section>
+        <div id="quickChannelsStrip" style="display: none !important;"></div>
+
+        <!-- 9 Sports Channels & Live Hub Grid -->
+        <section class="channels-section">
+            <div class="channels-header" style="flex-wrap:wrap;gap:10px;">
+                <div class="channels-title-wrap">
+                    <div class="channels-icon-box">
+                        <svg viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+                    </div>
+                    <div>
+                        <h2 class="channels-title" id="channelsSectionTitle">باقات البث التلفزيوني المباشر</h2>
+                        <span id="channelsSectionSub" style="display: none !important;"></span>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Sub-Toolbar: Smart Search + Sub-Filters / Bouquets Strip (Same Glassmorphic Style) -->
+            <div id="liveSubToolbar" class="live-sub-toolbar">
+                <div class="vod-search-row">
+                    <!-- Search Box -->
+                    <div class="vod-search-wrap">
+                        <input
+                            type="search"
+                            id="globalSmartSearchInput"
+                            class="vod-smart-search-input"
+                            placeholder="ابحث بذكاء في جميع القنوات أو الأفلام والمسلسلات..."
+                        >
+                        <svg class="vod-search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <button id="globalSmartSearchBtn" class="vod-search-btn">بحث</button>
+                    </div>
+
+                    <!-- Hidden Legacy Sub-Category Filter Container -->
+                    <div class="filter-buttons" id="quick9SubFilters" style="display: none;"></div>
+
+                    <!-- Bouquet / Topic Fast Select Dropdown (Shown in TV, Radio, VOD modes) -->
+                    <div class="quality-select-wrapper vod-topic-dropdown-wrap" id="topicDropdownWrap" style="display: none;">
+                        <select class="quality-select vod-topic-dropdown-select" id="topicDropdownSelect">
+                        </select>
+                        <span class="quality-arrow" style="left: 10px;">▾</span>
+                    </div>
+                </div>
+
+                <!-- Horizontal Scrollable Bouquets / Topics Strip (Shown in TV, Radio, VOD modes) -->
+                <div class="quick-channels-strip" id="topicsStrip" style="display: none; margin: 0; padding-bottom: 4px;"></div>
+            </div>
+
+            <!-- The Cards Container (Channels / Matches / VOD Shows / Episodes) -->
+            <div class="channels-grid" id="channelsGrid">
+                <!-- Populated dynamically via JavaScript -->
+            </div>
+
+            <!-- Pagination / Load More Button for VOD -->
+            <div id="vodPaginationWrap" style="display: none; justify-content: center; margin-top: 4px;">
+                <button class="action-link-btn" id="vodLoadMoreBtn" style="cursor: pointer; border-radius: 12px; padding: 9px 24px; font-family: inherit;">تحميل المزيد من العروض ⬇️</button>
+            </div>
+        </section>
+
+        <!-- Technical Advice & Network Tips -->
+        <section class="info-card">
+            <div class="info-text-wrap">
+                <div class="info-icon-box">
+                    <svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+                </div>
+                <div>
+                    <h3 class="info-title">نصيحة تقنية لمشاهدة مستقرة وتوفير البيانات</h3>
+                    <p class="info-desc">
+                        البث المباشر يستهلك من رصيد باقتك بحسب الجودة المختارة. لتوفير البيانات وتجنب التقطيع على الشبكة، ننصح باختيار جودة متوازنة (720p) أو موفر البيانات (480p)، واستخدام زر التحديث عند الحاجة.
+                    </p>
+                </div>
+            </div>
+            <div class="info-actions">
+                <a href="bundles.html" class="action-link-btn">تجديد الباقات</a>
+                <a href="contact.html" class="action-link-btn">الدعم الفني</a>
+            </div>
+        </section>
+
+        <!-- SAMI PLUS+ Luxury Responsive Footer (سامي بلس لاستراحات الشبكات) -->
+        <footer class="footer-credits sami-luxury-footer">
+            <div class="sami-footer-glow-orb"></div>
+
+            <div class="sami-footer-top-row">
+                <div class="sami-footer-brand-box">
+                    <div class="sami-footer-emblem" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
+                            <polyline points="17 2 12 7 7 2"></polyline>
+                            <polygon points="10 11.5 15 14.5 10 17.5 10 11.5" fill="currentColor"></polygon>
+                        </svg>
+                    </div>
+                    <div class="sami-footer-brand-texts">
+                        <div class="sami-footer-brand-title">
+                            <span class="sami-footer-en">SAMI PLUS+</span>
+                            <span class="sami-footer-vip-badge">PRO NETWORKS</span>
+                            <span class="sami-footer-ar-tag">سامي بلس لاستراحات الشبكات</span>
+                        </div>
+                        <p class="sami-footer-brand-desc">
+                            المنصة المتكاملة للبث المباشر والمباريات والأفلام والمسلسلات، مصممة خصيصاً لاستراحات الشبكات اللاسلكية بأعلى ثبات وأقل استهلاك للبيانات.
+                        </p>
+                        <div class="sami-footer-pills-row">
+                            <span class="sami-footer-pill">⚡ بث مباشر فائق السرعة</span>
+                            <span class="sami-footer-pill">🎬 مكتبة أفلام ومسلسلات متجددة</span>
+                            <span class="sami-footer-pill">🛡️ استقرار ودعم فني للشبكات</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sami-footer-contact-actions">
+                    <a href="https://wa.me/967776668370" target="_blank" rel="noopener noreferrer" class="sami-footer-btn sami-footer-wa-btn">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                        </svg>
+                        <span>واتساب: <b dir="ltr">776668370</b></span>
+                    </a>
+                    <a href="tel:776668370" class="sami-footer-btn sami-footer-call-btn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                        </svg>
+                        <span>اتصال: <b dir="ltr">776668370</b></span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="sami-footer-divider"></div>
+
+            <div class="sami-footer-bottom-row">
+                <div class="sami-footer-dev-line">
+                    <span>للشكاوى والاستفسارات وطلب الاشتراكات:</span>
+                    <a href="tel:776668370" class="sami-footer-highlight-num">776668370</a>
+                    <span class="sami-footer-dot-sep">|</span>
+                    <span>تصميم وتطوير:</span>
+                    <a href="https://wa.me/967776668370" target="_blank" rel="noopener noreferrer" class="sami-footer-dev-name">م. سامي العريقي 776668370</a>
+                </div>
+                <div class="sami-footer-copy-line">
+                    جميع الحقوق محفوظة © <strong>منصة سامي بلس لاستراحات الشبكات</strong> 2026
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <!-- Professional Floating Bottom Navigation Dock -->
+    <nav class="bottom-dock-nav" id="bottomDockNav" aria-label="شريط الأقسام الرئيسي">
+        <button type="button" class="dock-nav-item active" data-mode="home" id="dockBtnHome">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">الرئيسية</span>
+        </button>
+
+        <button type="button" class="dock-nav-item" data-mode="tv" id="dockBtnTv">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect>
+                    <polyline points="17 2 12 7 7 2"></polyline>
+                </svg>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">باقات البث <span class="dock-pill-badge">265</span></span>
+        </button>
+
+        <button type="button" class="dock-nav-item" data-mode="matches" id="dockBtnMatches">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="12 8 8 11 9.5 15 14.5 15 16 11"></polygon>
+                    <path d="M12 2v6"></path>
+                    <path d="M12 18v4"></path>
+                    <path d="m4.93 4.93 4.24 3.07"></path>
+                    <path d="m14.83 8 4.24-3.07"></path>
+                    <path d="m14.83 16 4.24 3.07"></path>
+                    <path d="m4.93 19.07 4.24-3.07"></path>
+                </svg>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">المباريات</span>
+        </button>
+
+        <button type="button" class="dock-nav-item" data-mode="movies" id="dockBtnMovies">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                    <path d="M7 3v18"></path>
+                    <path d="M17 3v18"></path>
+                    <path d="M3 12h18"></path>
+                    <path d="M3 7.5h4"></path>
+                    <path d="M3 16.5h4"></path>
+                    <path d="M17 7.5h4"></path>
+                    <path d="M17 16.5h4"></path>
+                </svg>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">الأفلام</span>
+        </button>
+
+        <button type="button" class="dock-nav-item" data-mode="vod" id="dockBtnVod">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="15" x="2" y="7" rx="2" ry="2"></rect>
+                    <polyline points="17 2 12 7 7 2"></polyline>
+                </svg>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">المسلسلات</span>
+        </button>
+
+        <button type="button" class="dock-nav-item" data-mode="favorites" id="dockBtnFavorites">
+            <div class="dock-icon-wrap">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span class="dock-fav-count-badge" id="dockFavCountBadge" style="display: none;">0</span>
+                <span class="dock-active-glow"></span>
+            </div>
+            <span class="dock-label">المفضلة</span>
+        </button>
+    </nav>
+
+    <!-- Player & Application Script -->
+    <script src="js/live-player.js?v=20261109_noauto"></script>
+    <script src="js/live-vod.js?v=20261109_noauto"></script>
+    <script>
+        (function() {
+            document.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                return false;
+            }, false);
+            document.addEventListener('keydown', function(e) {
+                var key = e.keyCode || e.which;
+                var ch = String.fromCharCode(key).toUpperCase();
+                if (
+                    key === 123 ||
+                    (e.ctrlKey && e.shiftKey && (ch === 'I' || ch === 'J' || ch === 'C' || ch === 'K')) ||
+                    (e.metaKey && e.altKey && (ch === 'I' || ch === 'J' || ch === 'C' || ch === 'U')) ||
+                    (e.ctrlKey && (ch === 'U' || ch === 'S'))
+                ) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }, true);
+        })();
+    </script>
+</body>
+</html>

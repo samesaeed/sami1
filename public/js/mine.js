@@ -1,0 +1,1 @@
+/* safe mine.js placeholder */

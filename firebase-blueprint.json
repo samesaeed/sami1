@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "subscription": {
+      "title": "Subscription",
+      "description": "Network subscriber record with device limits, expiration, and network configurations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "clientName": { "type": "string" },
+        "phone": { "type": "string" },
+        "planName": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "expiresAt": { "type": "string" },
+        "maxDevices": { "type": "number" },
+        "activeDevices": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "code", "clientName", "planName", "createdAt", "expiresAt", "status"]
+    },
+    "setting": {
+      "title": "PortalSettings",
+      "description": "Portal and brand server configuration",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string" },
+        "announcement": { "type": "string" },
+        "requireSubscription": { "type": "boolean" },
+        "whatsappNumber": { "type": "string" },
+        "defaultFgCode": { "type": "string" },
+        "adminPin": { "type": "string" }
+      },
+      "required": ["brandName"]
+    },
+    "override": {
+      "title": "ContentOverride",
+      "description": "Custom names, posters, badges for channels or VOD items",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["vod", "channel", "topic"] },
+        "originalName": { "type": "string" },
+        "customName": { "type": "string" },
+        "customImage": { "type": "string" },
+        "badge": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["itemId", "itemType", "customName"]
+    },
+    "user": {
+      "title": "User",
+      "description": "Authenticated user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "role": { "type": "string" }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/subscriptions/{subId}": {
+      "schema": "subscription",
+      "description": "Active network subscriptions"
+    },
+    "/settings/{docId}": {
+      "schema": "setting",
+      "description": "Portal configuration settings"
+    },
+    "/overrides/{docId}": {
+      "schema": "override",
+      "description": "Content overrides for channels and VODs"
+    },
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "Authenticated user records"
+    }
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "settings": {
+    "brandName": "سامي بلس+",
+    "announcement": "",
+    "requireSubscription": false,
+    "whatsappNumber": "776668370",
+    "defaultFgCode": "232425",
+    "adminPin": "1234"
+  },
+  "subscriptions": [
+    {
+      "id": "sub_1792744347264_gcpw",
+      "code": "NET-TBZ8-326",
+      "clientName": "السيف نت",
+      "phone": "776668370",
+      "planName": "باقة شهرية",
+      "createdAt": "2026-10-23T08:32:27.264Z",
+      "expiresAt": "2027-11-22T08:32:00.000Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "dev_xvlmlp3z_mvkq2219",
+        "__CFG:UNLOCKED__",
+        "__CFG:WA:776668370",
+        "__CFG:FREE_MATCHES:FALSE__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_1792774152570_49hi",
+      "code": "SAMI",
+      "clientName": "شبكة الريان",
+      "phone": "775588755",
+      "planName": "باقة سنوية مفتوحة",
+      "createdAt": "2026-10-23T16:49:12.570Z",
+      "expiresAt": "2027-10-23T16:49:12.570Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "__CFG:UNLOCKED__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_1793989766663_05kt",
+      "code": "S",
+      "clientName": "الصقر",
+      "phone": "",
+      "planName": "تجريبي 24 ساعة",
+      "createdAt": "2026-11-06T18:29:26.663Z",
+      "expiresAt": "2026-11-07T18:29:26.663Z",
+      "maxDevices": 5,
+      "activeDevices": [
+        "__CFG:UNLOCKED__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_1793992313430_dgix",
+      "code": "NET-S-135",
+      "clientName": "سلطان نت",
+      "phone": "738350593",
+      "planName": "باقة أسبوعية",
+      "createdAt": "2026-11-06T19:11:53.430Z",
+      "expiresAt": "2026-11-13T19:11:53.430Z",
+      "maxDevices": 5,
+      "activeDevices": [
+        "__CFG:UNLOCKED__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_1794032555981_eitp",
+      "code": "NET-1297",
+      "clientName": "شباب نت",
+      "phone": "",
+      "planName": "تجريبي 24 ساعة",
+      "createdAt": "2026-11-07T06:22:35.981Z",
+      "expiresAt": "2026-11-08T06:22:35.981Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "__CFG:UNLOCKED__",
+        "__CFG:BOUND_HOST:www.1.com"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_net_2654",
+      "code": "NET-2654",
+      "clientName": "شبكة NET-2654",
+      "phone": "",
+      "planName": "باقة بث شبكة",
+      "createdAt": "2026-10-23T16:49:12.570Z",
+      "expiresAt": "2027-10-23T16:49:12.570Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "__CFG:UNLOCKED__",
+        "__CFG:WA:776668370",
+        "__CFG:FREE_MATCHES:FALSE__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_shabab_net",
+      "code": "SHABAB-NET",
+      "clientName": "شبكة شباب نت اللاسلكية (SHABAB-NET)",
+      "phone": "734440107",
+      "planName": "استراحة وبث شبكة (مفتوح)",
+      "createdAt": "2026-10-23T07:12:00.248Z",
+      "expiresAt": "2027-10-23T07:12:00.000Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "__CFG:UNLOCKED__",
+        "__CFG:BOUND_HOST:www.whatsapp.com",
+        "__CFG:WA:734440107",
+        "__CFG:FREE_MATCHES:FALSE__"
+      ],
+      "status": "active",
+      "notes": "صفحة البث والاستراحة الرسمية لشبكة شباب نت (live.html)"
+    },
+    {
+      "id": "sub_vip_demo",
+      "code": "VIP-2026",
+      "clientName": "حساب تجريبي VIP",
+      "phone": "",
+      "planName": "باقة سنوية مفتوحة",
+      "createdAt": "2026-10-23T07:12:00.248Z",
+      "expiresAt": "2027-10-23T07:12:00.248Z",
+      "maxDevices": 50,
+      "activeDevices": [
+        "__CFG:UNLOCKED__"
+      ],
+      "status": "active",
+      "notes": "كود افتراضي جاهز للتجربة والربط مع المشروع الثاني"
+    }
+  ],
+  "overrides": {
+    "hot_now": {
+      "itemId": "hot_now",
+      "itemType": "topic",
+      "originalName": "الأكثر مشاهدة",
+      "customName": "الأكثر مشاهدة",
+      "customImage": "https://images.weserv.nl/?url=http%3A%2F%2Flogo.twoapistack.work%2Fimg%2Ftopics%2Fhot_now.png&w=160&output=webp",
+      "hidden": true,
+      "pinned": false,
+      "customTopicId": "hot_now",
+      "isCustom": false,
+      "proxyMode": "auto",
+      "updatedAt": "2026-11-06T18:50:58.895Z"
+    }
+  }
+}

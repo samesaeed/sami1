@@ -1,0 +1,86 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && (
+          request.auth.token.email == '734650245tv@gmail.com' ||
+          request.auth.token.email == 'samisaeed2027@gmail.com'
+        )) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['brandName']) &&
+        data.brandName is string && data.brandName.size() <= 200;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['id', 'code', 'clientName', 'planName', 'createdAt', 'expiresAt', 'status']) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 64 &&
+        data.clientName is string && data.clientName.size() <= 200 &&
+        data.planName is string && data.planName.size() <= 200 &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.expiresAt is string && data.expiresAt.size() <= 64 &&
+        data.status in ['active', 'suspended'];
+    }
+
+    function isValidOverride(data) {
+      return data.keys().hasAll(['itemId', 'itemType', 'customName']) &&
+        data.itemId is string && data.itemId.size() <= 128 &&
+        data.itemType in ['vod', 'channel', 'topic'] &&
+        data.customName is string && data.customName.size() <= 300;
+    }
+
+    // Portal Settings
+    match /settings/{docId} {
+      allow read: if true;
+      allow create, update: if isValidId(docId) && isValidSetting(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // Subscriptions
+    match /subscriptions/{subId} {
+      allow read: if true;
+      allow create, update: if isValidId(subId) && isValidSubscription(incoming());
+      allow delete: if isValidId(subId);
+    }
+
+    // Content Overrides
+    match /overrides/{docId} {
+      allow read: if true;
+      allow create, update: if isValidId(docId) && isValidOverride(incoming());
+      allow delete: if isValidId(docId);
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Admin collection
+    match /admins/{adminId} {
+      allow read: if isSignedIn() && isValidId(adminId);
+      allow write: if isAdmin() && isValidId(adminId);
+    }
+  }
+}

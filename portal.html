@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>بوابة مدير الشبكة - لوحة التحكّم والتحليلات</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Readex Pro', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #070d1e;
+            color: #f1f5f9;
+            min-height: 100vh;
+            direction: rtl;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        @media (min-width: 640px) {
+            body { padding: 24px; }
+        }
+
+        /* Container */
+        .portal-container {
+            max-width: 860px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Card Elements */
+        .portal-card {
+            background: #0f1b38;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+
+        @media (min-width: 640px) {
+            .portal-card { padding: 24px; }
+        }
+
+        /* Header Bar */
+        .portal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #38bdf8;
+            font-size: 20px;
+        }
+
+        .brand-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-sub {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 9px 16px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+            color: #070d1e;
+            box-shadow: 0 4px 16px rgba(56, 189, 248, 0.25);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.92;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.25);
+        }
+
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 0.22);
+        }
+
+        /* Live Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        @media (min-width: 640px) {
+            .metrics-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        }
+
+        .metric-card {
+            background: #091124;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .metric-val {
+            font-size: 24px;
+            font-weight: 800;
+            color: #ffffff;
+            font-family: monospace, sans-serif;
+            margin-top: 8px;
+        }
+
+        .metric-unit {
+            font-size: 11px;
+            color: #38bdf8;
+            margin-right: 4px;
+        }
+
+        .metric-sub {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* Form Inputs */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        .form-control {
+            width: 100%;
+            background: #091124;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 11px 14px;
+            font-size: 13px;
+            color: #ffffff;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            border-color: #38bdf8;
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 70px;
+            line-height: 1.5;
+        }
+
+        /* Grid 2 Column Form */
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+
+        @media (min-width: 640px) {
+            .form-row { grid-template-columns: 1fr 1fr; }
+        }
+
+        /* Toast / Alert */
+        .alert {
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .alert-success {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #6ee7b7;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+        }
+
+        /* Toggle Switch */
+        .toggle-box {
+            background: #091124;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-active {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        .toggle-track {
+            width: 40px;
+            height: 22px;
+            background: #334155;
+            border-radius: 999px;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .toggle-track.active {
+            background: #10b981;
+        }
+
+        .toggle-thumb {
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-track.active .toggle-thumb {
+            transform: translateX(-18px);
+        }
+
+        /* Quick Templates */
+        .templates-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .template-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 11px;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+
+        .template-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Section Title */
+        .section-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .section-sub {
+            font-size: 11px;
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        .copy-box {
+            background: #091124;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .copy-input {
+            background: transparent;
+            border: none;
+            color: #38bdf8;
+            font-family: monospace;
+            font-size: 11px;
+            width: 100%;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="portal-container">
+
+        <!-- LOGIN CARD (Shows if not authenticated) -->
+        <div id="login-card" class="portal-card" style="max-width: 420px; margin: 60px auto 0;">
+            <div class="brand-box" style="margin-bottom: 20px;">
+                <div class="brand-icon">📶</div>
+                <div>
+                    <div class="brand-title">بوابة مدير الشبكة (Portal)</div>
+                    <div class="brand-sub">إدارة صفحة البث والاستراحة المخصصة لشبكتك</div>
+                </div>
+            </div>
+
+            <div id="login-error" class="alert alert-error" style="display: none;"></div>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">كود اشتراك الشبكة (Code)</label>
+                    <input type="text" id="login-code" class="form-control" placeholder="مثال: SHABAB-NET" style="font-family: monospace; text-transform: uppercase;" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">رمز المرور (PIN Code)</label>
+                    <input type="password" id="login-pin" class="form-control" value="1234" placeholder="الافتراضي: 1234" style="font-family: monospace;" required>
+                </div>
+
+                <button type="submit" id="login-btn" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 13px; margin-top: 8px;">
+                    🔒 دخول إلى لوحة التحكم
+                </button>
+            </form>
+
+            <div style="margin-top: 20px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 14px;">
+                لطلب كود جديد أو تجديد الاشتراك تواصل مع <a href="https://wa.me/967776668370" target="_blank" style="color: #38bdf8; text-decoration: none;">الإدارة العامة</a>
+            </div>
+        </div>
+
+        <!-- DASHBOARD WORKSPACE (Shows when logged in) -->
+        <div id="dashboard-workspace" style="display: none;" class="portal-container">
+
+            <!-- Header -->
+            <header class="portal-card portal-header">
+                <div class="brand-box">
+                    <div class="brand-icon">📡</div>
+                    <div>
+                        <div class="brand-title">
+                            <span id="dash-client-name">شبكة شباب نت اللاسلكية</span>
+                            <span class="live-dot" title="الخدمة نشطة"></span>
+                        </div>
+                        <div class="brand-sub">
+                            الكود: <strong id="dash-code" style="color: #38bdf8; font-family: monospace;">SHABAB-NET</strong> · <span id="dash-plan">استراحة وبث شبكة (مفتوح)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="header-actions">
+                    <a id="preview-live-btn" href="#" target="_blank" class="btn btn-secondary">
+                        <span>معاينة البث</span> ↗
+                    </a>
+                    <button onclick="handleLogout()" class="btn btn-danger">خروج</button>
+                </div>
+            </header>
+
+            <!-- Live Metrics Row -->
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">👥 المتصلون بالبث الآن</div>
+                    <div class="metric-val" id="stat-viewers">0</div>
+                    <div class="metric-sub">تحديث لحظي تلقائي</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">⏳ المتبقي في الباقة</div>
+                    <div class="metric-val" id="stat-days">0 <span class="metric-unit">يوم</span></div>
+                    <div class="metric-sub" id="stat-expires">تنتهي: -</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">📱 سعة الأجهزة</div>
+                    <div class="metric-val" id="stat-max-devices">500</div>
+                    <div class="metric-sub">مشترك متزامن</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-label">🛡️ حالة البث والشبكة</div>
+                    <div class="metric-val" style="font-size: 15px; color: #34d399; margin-top: 14px;">بث محلي موحد</div>
+                    <div class="metric-sub">توفير 98% من المودم</div>
+                </div>
+            </div>
+
+            <!-- Toast alert -->
+            <div id="save-toast" class="alert alert-success" style="display: none;">
+                ✅ تم حفظ الإعدادات ونشرها فوراً لجميع زبائن شبكتك!
+            </div>
+
+            <!-- Main Form -->
+            <form onsubmit="handleSaveSettings(event)" class="portal-container" style="gap: 16px;">
+
+                <!-- Section 1: Announcement Ticker -->
+                <div class="portal-card">
+                    <div class="section-title">
+                        <span>📢 شريط الإعلانات والأخبار لزبائن الشبكة</span>
+                    </div>
+                    <div class="section-sub" style="margin-bottom: 10px;">يظهر متحركاً في أعلى صفحة البث لجميع المشتركين المتصلين بشبكتك</div>
+
+                    <div class="form-group">
+                        <textarea id="edit-announcement" class="form-control" placeholder="مثال: أهلاً بكم في شبكتنا | مباراة الكلاسيكو الليلة مجاناً | لطلب الكروت تواصلوا على الرقم 734440107"></textarea>
+                    </div>
+
+                    <div class="templates-row">
+                        <span style="font-size: 11px; color: #64748b; align-self: center;">قوالب جاهزة:</span>
+                        <button type="button" class="template-btn" onclick="applyTemplate(1)">+ إعلان مباراة الليلة</button>
+                        <button type="button" class="template-btn" onclick="applyTemplate(2)">+ إعلان البث المجاني</button>
+                        <button type="button" class="template-btn" onclick="applyTemplate(3)">+ إعلان نقاط الشحن</button>
+                    </div>
+                </div>
+
+                <!-- Section 2: Match of the Day & Free Mode Toggle -->
+                <div class="portal-card">
+                    <div class="section-title">
+                        <span>🔥 مباراة اليوم والبث المجاني</span>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">عنوان مباراة اليوم المميزة</label>
+                            <input type="text" id="edit-pinned-match" class="form-control" placeholder="مثال: ريال مدريد × برشلونة - 10:00 م">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">وضع البث المجاني للمباريات</label>
+                            <div id="free-matches-toggle" class="toggle-box" onclick="toggleFreeMatches()">
+                                <div style="font-size: 11.5px;">
+                                    <strong id="toggle-label-title" style="display: block; color: #ffffff;">المباريات مجانية بدون كرت</strong>
+                                    <span id="toggle-label-sub" style="color: #94a3b8; font-size: 10px;">يسمح للمتصلين بالواي فاي بالمشاهدة</span>
+                                </div>
+                                <div id="toggle-track" class="toggle-track">
+                                    <div class="toggle-thumb"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Branding & Contact -->
+                <div class="portal-card">
+                    <div class="section-title">
+                        <span>📞 اسم الشبكة ورقم الواتساب</span>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">اسم صاحب الشبكة / الشبكة الظاهر للزبائن</label>
+                            <input type="text" id="edit-client-name" class="form-control" placeholder="مثال: شبكة شباب نت اللاسلكية">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">رقم هاتف صاحب الشبكة الشخصي</label>
+                            <input type="text" id="edit-phone" class="form-control" placeholder="مثال: 734440107" style="font-family: monospace;">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">رقم الواتساب لاستقبال طلبات الكروت</label>
+                            <input type="text" id="edit-whatsapp" class="form-control" placeholder="مثال: 734440107" style="font-family: monospace;">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">تغيير رمز المرور الخاص بك (PIN Code)</label>
+                            <input type="password" id="edit-pin" class="form-control" placeholder="اتركه فارغاً إذا كنت لا تريد تغييره (4 أرقام)" style="font-family: monospace;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Save Button -->
+                <div style="text-align: left;">
+                    <button type="submit" id="save-btn" class="btn btn-primary" style="padding: 12px 28px; font-size: 13px;">
+                        💾 حفظ التعديلات ونشرها لزبائنك
+                    </button>
+                </div>
+            </form>
+
+            <!-- Section 4: Integration Links -->
+            <div class="portal-card">
+                <div class="section-title">
+                    <span>⚙️ روابط صفحة البث للمايكروتك والزبائن</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">رابط صفحة البث المباشر المخصص لشبكتك:</label>
+                    <div class="copy-box">
+                        <input type="text" id="link-live-url" class="copy-input" readonly>
+                        <button type="button" class="btn btn-secondary" onclick="copyLiveUrl()">نسخ الرابط</button>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">كود زر الهوتسبوت الجاهز (لوضعه داخل صفحة Login في المايكروتك):</label>
+                    <div class="copy-box">
+                        <input type="text" id="link-mikrotik-code" class="copy-input" readonly>
+                        <button type="button" class="btn btn-secondary" onclick="copyMikrotikCode()">نسخ الكود</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        function getApiUrl(endpointPath) {
+            if (window.location.protocol === 'file:') {
+                return 'https://ais-dev-i5gmyegjqeeavqyda4k2dy-30504030341.europe-west2.run.app' + endpointPath;
+            }
+            return endpointPath;
+        }
+
+        let currentToken = localStorage.getItem('network_owner_token') || '';
+        let currentFreeMatchesState = false;
+
+        // Auto extract code from URL ?code=...
+        const urlParams = new URLSearchParams(window.location.search);
+        const codeParam = urlParams.get('code') || localStorage.getItem('network_owner_saved_code') || 'SHABAB-NET';
+        document.getElementById('login-code').value = codeParam.toUpperCase();
+
+        if (currentToken) {
+            fetchDashboard(currentToken);
+        }
+
+        async function fetchDashboard(token) {
+            try {
+                const res = await fetch(getApiUrl('/api/network-portal/dashboard'), {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (res.ok && data.result === 0) {
+                    renderDashboard(data.network);
+                } else {
+                    localStorage.removeItem('network_owner_token');
+                    showLoginView();
+                }
+            } catch (err) {
+                console.error(err);
+                showLoginView();
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const code = document.getElementById('login-code').value.trim();
+            const pin = document.getElementById('login-pin').value.trim() || '1234';
+            const errBox = document.getElementById('login-error');
+            const loginBtn = document.getElementById('login-btn');
+
+            errBox.style.display = 'none';
+            loginBtn.innerText = 'جاري التحقق...';
+            loginBtn.disabled = true;
+
+            try {
+                const res = await fetch(getApiUrl('/api/network-portal/login'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, pin })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.result === 0 && data.token) {
+                    currentToken = data.token;
+                    localStorage.setItem('network_owner_token', data.token);
+                    localStorage.setItem('network_owner_saved_code', code.toUpperCase());
+                    renderDashboard(data.network);
+                } else {
+                    errBox.innerText = data.error || 'رمز المرور أو كود الشبكة غير صحيح';
+                    errBox.style.display = 'flex';
+                }
+            } catch (err) {
+                errBox.innerText = 'تعذر الاتصال بالسيرفر: ' + (err.message || 'يرجى التأكد من تشغيل السيرفر');
+                errBox.style.display = 'flex';
+            } finally {
+                loginBtn.innerText = '🔒 دخول إلى لوحة التحكم';
+                loginBtn.disabled = false;
+            }
+        }
+
+        function renderDashboard(net) {
+            document.getElementById('login-card').style.display = 'none';
+            document.getElementById('dashboard-workspace').style.display = 'flex';
+
+            document.getElementById('dash-client-name').innerText = net.clientName || 'شبكتك';
+            document.getElementById('dash-code').innerText = net.code;
+            document.getElementById('dash-plan').innerText = net.planName || 'باقة شبكة';
+
+            document.getElementById('stat-viewers').innerText = net.onlineViewers || 0;
+            document.getElementById('stat-days').innerHTML = `${net.remainingDays} <span class="metric-unit">يوم</span>`;
+            document.getElementById('stat-expires').innerText = `تنتهي: ${new Date(net.expiresAt).toLocaleDateString('ar-YE')}`;
+            document.getElementById('stat-max-devices').innerText = net.maxDevices || 500;
+
+            document.getElementById('edit-announcement').value = net.announcement || '';
+            document.getElementById('edit-pinned-match').value = net.pinnedMatch || '';
+            document.getElementById('edit-client-name').value = net.clientName || '';
+            document.getElementById('edit-phone').value = net.phone || '';
+            document.getElementById('edit-whatsapp').value = net.whatsapp || '';
+
+            currentFreeMatchesState = Boolean(net.freeMatchesOnly);
+            updateToggleUI();
+
+            const originHost = window.location.protocol === 'file:' ? 'https://ais-dev-i5gmyegjqeeavqyda4k2dy-30504030341.europe-west2.run.app' : window.location.origin;
+            const liveUrl = `${originHost}/live.html?code=${encodeURIComponent(net.code)}`;
+            document.getElementById('preview-live-btn').href = liveUrl;
+            document.getElementById('link-live-url').value = liveUrl;
+            document.getElementById('link-mikrotik-code').value = `<a href="${liveUrl}" target="_blank" class="live-btn">⚽ مشاهدة البث مجاناً</a>`;
+        }
+
+        function showLoginView() {
+            document.getElementById('dashboard-workspace').style.display = 'none';
+            document.getElementById('login-card').style.display = 'block';
+        }
+
+        function handleLogout() {
+            if (currentToken) {
+                fetch(getApiUrl('/api/network-portal/logout'), {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${currentToken}` }
+                }).catch(() => {});
+            }
+            currentToken = '';
+            localStorage.removeItem('network_owner_token');
+            showLoginView();
+        }
+
+        function toggleFreeMatches() {
+            currentFreeMatchesState = !currentFreeMatchesState;
+            updateToggleUI();
+        }
+
+        function updateToggleUI() {
+            const track = document.getElementById('toggle-track');
+            const box = document.getElementById('free-matches-toggle');
+            const title = document.getElementById('toggle-label-title');
+            const sub = document.getElementById('toggle-label-sub');
+
+            if (currentFreeMatchesState) {
+                track.classList.add('active');
+                box.classList.add('toggle-active');
+                title.innerText = 'المباريات مجانية بدون كرت ✅';
+                sub.innerText = 'يسمح للمتصلين بالواي فاي بالمشاهدة مجاناً';
+            } else {
+                track.classList.remove('active');
+                box.classList.remove('toggle-active');
+                title.innerText = 'المباريات مشروطة بكرت 🔐';
+                sub.innerText = 'يتطلب تسجيل دخول بالكرت';
+            }
+        }
+
+        function applyTemplate(type) {
+            const wa = document.getElementById('edit-whatsapp').value || '734440107';
+            const input = document.getElementById('edit-announcement');
+            if (type === 1) {
+                input.value = '⚽ مرحباً بكم في شبكتنا | ترقبوا الليلة قمة مباريات اليوم بجودة عالية وبدون أي تقطيع!';
+            } else if (type === 2) {
+                input.value = '🎁 بمناسبة نهاية الأسبوع: بث المباريات مجاني لجميع المتصلين بالشبكة بدون كرت!';
+            } else if (type === 3) {
+                input.value = `📢 لطلب كروت الشحن وباقات النت تواصلوا على الواتساب: ${wa}`;
+            }
+        }
+
+        async function handleSaveSettings(e) {
+            e.preventDefault();
+            if (!currentToken) return;
+
+            const saveBtn = document.getElementById('save-btn');
+            const toast = document.getElementById('save-toast');
+
+            saveBtn.innerText = 'جاري الحفظ...';
+            saveBtn.disabled = true;
+
+            const announcement = document.getElementById('edit-announcement').value;
+            const pinnedMatch = document.getElementById('edit-pinned-match').value;
+            const clientName = document.getElementById('edit-client-name').value;
+            const phone = document.getElementById('edit-phone').value;
+            const whatsapp = document.getElementById('edit-whatsapp').value;
+            const portalPin = document.getElementById('edit-pin').value;
+
+            try {
+                const res = await fetch(getApiUrl('/api/network-portal/settings'), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${currentToken}`
+                    },
+                    body: JSON.stringify({
+                        announcement,
+                        pinnedMatch,
+                        clientName,
+                        phone,
+                        whatsapp,
+                        portalPin: portalPin || undefined,
+                        freeMatchesOnly: currentFreeMatchesState
+                    })
+                });
+                const data = await res.json();
+                if (res.ok && data.result === 0) {
+                    toast.style.display = 'flex';
+                    document.getElementById('edit-pin').value = '';
+                    setTimeout(() => { toast.style.display = 'none'; }, 4000);
+                } else {
+                    alert(data.error || 'فشل حفظ الإعدادات');
+                }
+            } catch (err) {
+                alert('حدث خطأ أثناء حفظ التعديلات: ' + (err.message || 'خطأ في الاتصال'));
+            } finally {
+                saveBtn.innerText = '💾 حفظ التعديلات ونشرها لزبائنك';
+                saveBtn.disabled = false;
+            }
+        }
+
+        function copyLiveUrl() {
+            const input = document.getElementById('link-live-url');
+            input.select();
+            document.execCommand('copy');
+            alert('تم نسخ رابط البث المباشر المخصص لشبكتك!');
+        }
+
+        function copyMikrotikCode() {
+            const input = document.getElementById('link-mikrotik-code');
+            input.select();
+            document.execCommand('copy');
+            alert('تم نسخ كود زر الهوتسبوت للمايكروتك!');
+        }
+    </script>
+</body>
+</html>
