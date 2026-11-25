@@ -120,6 +120,22 @@ import {
   decryptStreamProxyToken,
   apiSecurityShieldMiddleware,
 } from './src/server/streamCipher.ts';
+import {
+  registerManualAppUser,
+  loginManualAppUser,
+  loginOrRegisterGoogleAppUser,
+  verifyAppUserFromRequest,
+  extractAppTokenFromRequest,
+  revokeAppUserToken,
+  toPublicAppUser,
+  updateAppUserFavorites,
+  listAllAppUsers,
+  updateAppUserAdmin,
+  deleteAppUserById,
+  checkLoginRateLimit,
+  recordLoginFailure,
+  clearLoginFailures,
+} from './src/server/appUsers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -127,26 +143,50 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 
+function isAllowedAppOrigin(reqOrigin: string, reqHost: string): boolean {
+  if (!reqOrigin) return false;
+  const extraOrigins = String(process.env.ALLOWED_APP_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (extraOrigins.includes(reqOrigin.toLowerCase())) return true;
+  try {
+    const parsedOrigin = new URL(reqOrigin);
+    if (
+      parsedOrigin.host === reqHost ||
+      parsedOrigin.hostname === 'localhost' ||
+      parsedOrigin.hostname === '127.0.0.1' ||
+      parsedOrigin.hostname.endsWith('.run.app') ||
+      parsedOrigin.protocol === 'capacitor:' ||
+      parsedOrigin.protocol === 'ionic:'
+    ) {
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 app.use((req, res, next) => {
   const reqOrigin = String(req.headers.origin || '').trim();
   const reqHost = String(req.headers.host || '').trim();
   const isSensitiveAdminRoute =
     req.path.startsWith('/api/admin') || req.path === '/api/services/config';
+  const isAppAuthRoute = req.path.startsWith('/api/app/');
 
   if (isSensitiveAdminRoute && reqOrigin) {
-    let originAllowed = false;
-    try {
-      const parsedOrigin = new URL(reqOrigin);
-      originAllowed =
-        parsedOrigin.host === reqHost ||
-        parsedOrigin.hostname === 'localhost' ||
-        parsedOrigin.hostname === '127.0.0.1' ||
-        parsedOrigin.hostname.endsWith('.run.app');
-    } catch {}
-    if (!originAllowed) {
+    if (!isAllowedAppOrigin(reqOrigin, reqHost)) {
       return res.status(403).json({ error: 'CORS Origin Forbidden for Admin API' });
     }
     res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+  } else if (isAppAuthRoute) {
+    if (reqOrigin) {
+      if (!isAllowedAppOrigin(reqOrigin, reqHost)) {
+        return res.status(403).json({ result: -1, error: 'CORS Origin Forbidden for App API' });
+      }
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
   } else {
     res.setHeader('Access-Control-Allow-Origin', reqOrigin || '*');
   }
@@ -154,7 +194,7 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-Requested-With, X-Subscription-Code, X-Server-Token'
+    'Content-Type, Authorization, X-Requested-With, X-Subscription-Code, X-Server-Token, X-App-Token'
   );
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
@@ -762,7 +802,45 @@ app.get('/api/admin/data', async (req: Request, res: Response) => {
     settings: serverDb.settings,
     subscriptions: serverDb.subscriptions.map(enrichSubscriptionForAdmin),
     overrides: Object.values(serverDb.overrides),
+    appUsers: listAllAppUsers(),
   });
+});
+
+// Admin Registered App Users Management (Manual + Google users stored on server)
+app.get('/api/admin/app-users', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بالوصول لقائمة المستخدمين' });
+  }
+  const users = listAllAppUsers();
+  res.json({ result: 0, users, total: users.length });
+});
+
+app.post('/api/admin/app-users/:id/status', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بتعديل المستخدمين' });
+  }
+  const updated = updateAppUserAdmin(String(req.params.id || ''), {
+    status: req.body?.status,
+    planName: req.body?.planName,
+  });
+  if (!updated) {
+    return res.status(404).json({ result: 1, error: 'المستخدم غير موجود' });
+  }
+  res.json({ result: 0, user: updated });
+});
+
+app.delete('/api/admin/app-users/:id', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بحذف المستخدمين' });
+  }
+  const deleted = deleteAppUserById(String(req.params.id || ''));
+  if (!deleted) {
+    return res.status(404).json({ result: 1, error: 'المستخدم غير موجود' });
+  }
+  res.json({ result: 0, message: 'تم حذف المستخدم بنجاح' });
 });
 
 // Admin Subscription APIs
@@ -3840,7 +3918,52 @@ async function buildMasstvBeinOptionsForChannel(params: {
   return options;
 }
 
-app.post('/api/resolve-channel', async (req: Request, res: Response) => {
+app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Request, res: Response) => {
+  if (req.path === '/api/app/resolve-channel' || req.body?.absoluteUrls === true) {
+    const appAuth = verifyAppUserFromRequest(req);
+    const appTokenParam = appAuth.valid ? appAuth.token : '';
+    const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const baseUrl = hostHeader ? `${protoHeader}://${hostHeader}` : String(process.env.APP_URL || '').replace(/\/+$/, '');
+    const originalJson = res.json.bind(res);
+    const makeAbs = (val: any): any => {
+      if (typeof val !== 'string') return val;
+      if (!val.startsWith('/api/')) return val;
+      let nextVal = val;
+      if (appTokenParam && val.startsWith('/api/stream-proxy?') && !val.includes('appToken=')) {
+        nextVal += `&appToken=${encodeURIComponent(appTokenParam)}`;
+      }
+      return baseUrl ? `${baseUrl}${nextVal}` : nextVal;
+    };
+    res.json = ((payload: any) => {
+      if (payload && typeof payload === 'object') {
+        const cloned = { ...payload };
+        cloned.streamUrl = makeAbs(cloned.streamUrl);
+        cloned.proxiedStreamUrl = makeAbs(cloned.proxiedStreamUrl);
+        cloned.iframeUrl = makeAbs(cloned.iframeUrl);
+        cloned.fallbackIframeUrl = makeAbs(cloned.fallbackIframeUrl);
+        cloned.directIframeUrl = makeAbs(cloned.directIframeUrl);
+        if (Array.isArray(cloned.sources)) {
+          cloned.sources = cloned.sources.map((s: any) => ({
+            ...s,
+            url: makeAbs(s.url),
+            rawUrl: makeAbs(s.rawUrl),
+            iframeUrl: makeAbs(s.iframeUrl),
+          }));
+        }
+        if (Array.isArray(cloned.options)) {
+          cloned.options = cloned.options.map((o: any) => ({
+            ...o,
+            streamUrl: makeAbs(o.streamUrl),
+            rawStreamUrl: makeAbs(o.rawStreamUrl),
+          }));
+        }
+        return originalJson(cloned);
+      }
+      return originalJson(payload);
+    }) as any;
+  }
+
   try {
     const access = await verifyNetworkAccess(req);
     if (!access.allowed) return sendBlockedNetworkResponse(res, access);
@@ -4520,6 +4643,7 @@ app.get('/api/stream-proxy', async (req: Request, res: Response) => {
       : {};
     const onlyLowest = req.query.onlyLowest === '1' || Boolean(decrypted?.onlyLowest);
     const netCode = extractRequestCode(req) || access.subscription?.code || '';
+    const appToken = extractAppTokenFromRequest(req);
 
     // If targetUrl is an MKV file from MASSTV movies or series, and this is for web playback (not download=1),
     // redirect to the on-the-fly MP4 remux endpoint which is 100% playable in HTML5 video elements across all browsers
@@ -4528,7 +4652,7 @@ app.get('/api/stream-proxy', async (req: Request, res: Response) => {
       if (vodMkvMatch) {
         const typePart = vodMkvMatch[1].toLowerCase();
         const streamIdPart = vodMkvMatch[2];
-        const remuxRedirect = `/api/masstv/remux/${typePart}/${streamIdPart}.mp4?ext=mkv${netCode ? `&code=${encodeURIComponent(netCode)}` : ''}`;
+        const remuxRedirect = `/api/masstv/remux/${typePart}/${streamIdPart}.mp4?ext=mkv${netCode ? `&code=${encodeURIComponent(netCode)}` : ''}${appToken ? `&appToken=${encodeURIComponent(appToken)}` : ''}`;
         return res.redirect(remuxRedirect);
       }
     }
@@ -4549,7 +4673,7 @@ app.get('/api/stream-proxy', async (req: Request, res: Response) => {
     const now = Date.now();
 
     if (isManifestTarget && req.query.download !== '1') {
-      const mCacheKey = `${targetUrl}::${onlyLowest ? 'low' : 'all'}::${netCode}`;
+      const mCacheKey = `${targetUrl}::${onlyLowest ? 'low' : 'all'}::${netCode}::${appToken ? appToken.slice(-12) : ''}`;
       const cachedManifest = manifestProxyCache.get(mCacheKey);
       if (cachedManifest && cachedManifest.expiresAt > now) {
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
@@ -4931,6 +5055,7 @@ app.get('/api/stream-proxy', async (req: Request, res: Response) => {
             swap: swapRules,
             onlyLowest,
             code: netCode,
+            appToken,
           });
         };
 
@@ -4982,7 +5107,7 @@ app.get('/api/stream-proxy', async (req: Request, res: Response) => {
         if (manifestProxyCache.size > 300) {
           manifestProxyCache.clear();
         }
-        const mCacheKey = `${targetUrl}::${onlyLowest ? 'low' : 'all'}::${netCode}`;
+        const mCacheKey = `${targetUrl}::${onlyLowest ? 'low' : 'all'}::${netCode}::${appToken ? appToken.slice(-12) : ''}`;
         manifestProxyCache.set(mCacheKey, { expiresAt: Date.now() + 1200, body: finalManifestBody });
 
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
@@ -5472,6 +5597,302 @@ app.post('/api/services/config', async (req: Request, res: Response) => {
       error: err.message || 'تعذر حفظ إعدادات الـ API',
     });
   }
+});
+
+// ============================================================================
+// EXTERNAL SPORTS APP API SUITE (Self-Contained Auth + Unified Data Endpoints)
+// ============================================================================
+function getRequestBaseUrl(req: Request): string {
+  const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (hostHeader) return `${protoHeader}://${hostHeader}`;
+  return String(process.env.APP_URL || '').replace(/\/+$/, '');
+}
+
+function absolutizeApiImage(baseUrl: string, imgUrl: any): string {
+  const s = String(imgUrl || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/api/') && baseUrl) return `${baseUrl}${s}`;
+  return s;
+}
+
+// 1. Manual User Registration (No Firebase / No Supabase)
+app.post('/api/app/register', (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  const limitCheck = checkLoginRateLimit(ip);
+  if (!limitCheck.allowed) {
+    return res.status(429).json({
+      result: -1,
+      error: `تم تجاوز عدد المحاولات المسموح. يرجى الانتظار ${limitCheck.remainingSeconds} ثانية.`,
+    });
+  }
+
+  const outcome = registerManualAppUser({
+    name: req.body?.name,
+    email: req.body?.email,
+    phone: req.body?.phone,
+    password: req.body?.password,
+    deviceId: req.body?.deviceId,
+  });
+
+  if (outcome.ok === false) {
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+
+  clearLoginFailures(ip);
+  return res.status(201).json({
+    result: 0,
+    token: outcome.token,
+    user: toPublicAppUser(outcome.user),
+    message: 'تم إنشاء الحساب وتسجيل الدخول بنجاح',
+  });
+});
+
+// 2. Manual User Login
+app.post('/api/app/login', (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  const limitCheck = checkLoginRateLimit(ip);
+  if (!limitCheck.allowed) {
+    return res.status(429).json({
+      result: -1,
+      error: `تم إيقاف محاولات الدخول مؤقتاً. انتظر ${limitCheck.remainingSeconds} ثانية.`,
+    });
+  }
+
+  const identifier = String(req.body?.identifier || req.body?.email || req.body?.phone || '').trim();
+  const outcome = loginManualAppUser({
+    identifier,
+    password: req.body?.password,
+    deviceId: req.body?.deviceId,
+  });
+
+  if (outcome.ok === false) {
+    recordLoginFailure(ip);
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+
+  clearLoginFailures(ip);
+  return res.json({
+    result: 0,
+    token: outcome.token,
+    user: toPublicAppUser(outcome.user),
+    message: 'تم تسجيل الدخول بنجاح',
+  });
+});
+
+// 3. Google Sign-In WITHOUT Firebase (verifies Google idToken/accessToken directly with Google)
+app.post('/api/app/auth/google', async (req: Request, res: Response) => {
+  const outcome = await loginOrRegisterGoogleAppUser({
+    idToken: req.body?.idToken,
+    accessToken: req.body?.accessToken,
+    deviceId: req.body?.deviceId,
+  });
+
+  if (outcome.ok === false) {
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+
+  return res.json({
+    result: 0,
+    token: outcome.token,
+    isNewUser: outcome.isNewUser,
+    user: toPublicAppUser(outcome.user),
+    message: outcome.isNewUser ? 'تم إنشاء حسابك عبر Google بنجاح' : 'تم تسجيل الدخول عبر Google بنجاح',
+  });
+});
+
+// 4. Current Authenticated App User Profile
+app.get('/api/app/me', (req: Request, res: Response) => {
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'يرجى تسجيل الدخول أولاً' });
+  }
+  return res.json({
+    result: 0,
+    user: toPublicAppUser(authCheck.user),
+  });
+});
+
+// 5. Logout & Token Revocation
+app.post('/api/app/logout', (req: Request, res: Response) => {
+  const token = extractAppTokenFromRequest(req);
+  if (token) revokeAppUserToken(token);
+  return res.json({ result: 0, message: 'تم تسجيل الخروج بنجاح' });
+});
+
+// 6. Sync User Favorites on Server DB
+app.post('/api/app/favorites', (req: Request, res: Response) => {
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول أولاً لحفظ المفضلة' });
+  }
+  const favoritesInput = Array.isArray(req.body?.favorites) ? req.body.favorites : [];
+  const updated = updateAppUserFavorites(authCheck.user.id, favoritesInput);
+  return res.json({ result: 0, user: updated });
+});
+
+// 7. Unified Sports App Home Bundle (Matches + Highlights + Sports Channels + Announcement)
+app.get('/api/app/home', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+    const baseUrl = getRequestBaseUrl(req);
+    const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
+    const netCode = extractRequestCode(req) || access.subscription?.code || '';
+
+    const [matchesRaw, highlightsRaw, sportsChannelsRaw] = await Promise.all([
+      getFastEnrichedSportMatches(fgCode, 'ar').catch(() => []),
+      fetchLiveMatchHighlights({}).catch(() => []),
+      getMasstvLiveChannels('442', '', netCode, 60).catch(() => []),
+    ]);
+
+    const matches = matchesRaw.map((m: any) => ({
+      ...m,
+      firstTeamImage: absolutizeApiImage(baseUrl, m.firstTeamImage),
+      secondTeamImage: absolutizeApiImage(baseUrl, m.secondTeamImage),
+      competitionLogo: absolutizeApiImage(baseUrl, m.competitionLogo),
+    }));
+
+    const highlights = highlightsRaw
+      .filter((h) => !h.isShort)
+      .slice(0, 20)
+      .map((h: any) => ({
+        ...h,
+        image: absolutizeApiImage(baseUrl, h.image),
+      }));
+
+    const sportsChannels = sportsChannelsRaw
+      .filter((ch: any) => !serverDb.overrides[String(ch.id)]?.hidden)
+      .map((ch: any) => applyOverrideToItem(ch))
+      .map((ch: any) => ({
+        ...ch,
+        image: absolutizeApiImage(baseUrl, ch.image),
+      }));
+
+    res.json({
+      result: 0,
+      brandName: serverDb.settings.brandName || 'سامي بلس+',
+      announcement: serverDb.settings.announcement || '',
+      whatsappNumber: serverDb.settings.whatsappNumber || '',
+      serverTime: new Date().toISOString(),
+      matches,
+      highlights,
+      sportsChannels,
+    });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب بيانات الرئيسية' });
+  }
+});
+
+// 8. Sports App Matches, Highlights, Shorts, Topics, Channels, Match Center (with absolute image URLs)
+app.get('/api/app/matches', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const baseUrl = getRequestBaseUrl(req);
+    const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
+    const lang = String(req.query.lang || 'ar');
+    const matchesRaw = await getFastEnrichedSportMatches(fgCode, lang);
+    const matches = matchesRaw.map((m: any) => ({
+      ...m,
+      firstTeamImage: absolutizeApiImage(baseUrl, m.firstTeamImage),
+      secondTeamImage: absolutizeApiImage(baseUrl, m.secondTeamImage),
+      competitionLogo: absolutizeApiImage(baseUrl, m.competitionLogo),
+    }));
+    res.json({ result: 0, matches });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, matches: [], error: err.message });
+  }
+});
+
+app.get('/api/app/match-center', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    let gameId = Number(req.query.gameId || 0);
+    const team1 = String(req.query.team1 || '').trim();
+    const team2 = String(req.query.team2 || '').trim();
+    if (!gameId && (team1 || team2)) {
+      const foundId = await findGame365ByTeams(team1, team2);
+      if (foundId) gameId = foundId;
+    }
+    if (!gameId) {
+      return res.status(404).json({ result: 1, error: 'لم يتم العثور على المباراة في 365Scores' });
+    }
+    const data = await fetchMatchCenter365(gameId);
+    if (!data) {
+      return res.status(404).json({ result: 1, error: 'تعذر جلب تفاصيل المباراة حالياً' });
+    }
+    return res.json({ result: 0, data });
+  } catch (err: any) {
+    return res.status(500).json({ result: 1, error: err.message });
+  }
+});
+
+app.get('/api/app/highlights', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const baseUrl = getRequestBaseUrl(req);
+    const league = String(req.query.league || 'all');
+    const all = await fetchLiveMatchHighlights({});
+    const filtered = all
+      .filter((h) => !h.isShort && (league === 'all' || h.league === league))
+      .map((h: any) => ({ ...h, image: absolutizeApiImage(baseUrl, h.image) }));
+    res.json({ result: 0, highlights: filtered });
+  } catch {
+    res.json({ result: 0, highlights: [] });
+  }
+});
+
+app.get('/api/app/channels', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const baseUrl = getRequestBaseUrl(req);
+    const netCode = extractRequestCode(req) || access.subscription?.code || '';
+    const catId = String(req.query.categoryId || req.query.topicId || '442');
+    const q = String(req.query.q || '').trim();
+    const channelsRaw = await getMasstvLiveChannels(catId, q, netCode, 400);
+    const channels = channelsRaw
+      .filter((ch: any) => !serverDb.overrides[String(ch.id)]?.hidden)
+      .map((ch: any) => applyOverrideToItem(ch))
+      .map((ch: any) => ({
+        ...ch,
+        image: absolutizeApiImage(baseUrl, ch.image),
+      }));
+    res.json({ result: 0, channels });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, channels: [], error: err.message });
+  }
+});
+
+// 9. Serve Integration Spec File directly from server
+app.get('/api/app/guide', (req: Request, res: Response) => {
+  const baseUrl = getRequestBaseUrl(req);
+  res.json({
+    result: 0,
+    baseUrl,
+    auth: {
+      manualRegister: 'POST /api/app/register { name, email?, phone?, password, deviceId? }',
+      manualLogin: 'POST /api/app/login { identifier, password, deviceId? }',
+      googleSignIn: 'POST /api/app/auth/google { idToken?, accessToken?, deviceId? }',
+      profile: 'GET /api/app/me (Header: Authorization: Bearer <token>)',
+      favorites: 'POST /api/app/favorites { favorites: string[] }',
+      logout: 'POST /api/app/logout',
+    },
+    sportsAndStreaming: {
+      homeBundle: 'GET /api/app/home',
+      matches: 'GET /api/app/matches',
+      matchCenter365: 'GET /api/app/match-center?gameId=... or ?team1=...&team2=...',
+      highlights: 'GET /api/app/highlights?league=all',
+      channels: 'GET /api/app/channels?categoryId=442',
+      topics: 'GET /api/topics?type=tv',
+      quickSearch: 'GET /api/quick-search?q=...',
+      resolveStream: 'POST /api/app/resolve-channel { channelId, channelName, optionIndex?, autoProbe? }',
+    },
+  });
 });
 
 app.get('/owner.html', (_req, res) => {

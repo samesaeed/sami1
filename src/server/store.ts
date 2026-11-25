@@ -20,6 +20,7 @@ import {
   fetchAllOverridesFromDb,
 } from '../db/portal.ts';
 import { isSqlConfigured } from '../db/index.ts';
+import { verifyAppUserFromRequest } from './appUsers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -472,11 +473,15 @@ export async function verifyNetworkAccess(req: Request, forceDbCheck: boolean = 
     (Boolean(origin) && Boolean(host) && !origin.includes(host));
 
   if (!code || code === 'MISSING-CODE') {
+    const appAuth = verifyAppUserFromRequest(req);
+    if (appAuth.valid && appAuth.user) {
+      return { allowed: true, status: 'active' };
+    }
     if (forceDbCheck || isFromLiveHtml || isCrossOrigin || serverDb.settings.requireSubscription) {
       return {
         allowed: false,
         status: 'missing',
-        reason: 'خدمة البث المباشر محمية وتتطلب كود اشتراك شبكة مفعل في الرابط (?code=...). يرجى التواصل مع إدارة السيرفر.',
+        reason: 'خدمة البث المباشر محمية وتتطلب تسجيل الدخول أو كود اشتراك شبكة مفعل.',
       };
     }
     return { allowed: true, status: 'public' };

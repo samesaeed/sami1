@@ -90,6 +90,7 @@ export function buildEncryptedStreamProxyUrl(params: {
   swap?: Record<string, string> | string;
   onlyLowest?: boolean | string;
   code?: string;
+  appToken?: string;
   download?: boolean | string;
   filename?: string;
 }): string {
@@ -133,6 +134,9 @@ export function buildEncryptedStreamProxyUrl(params: {
   if (params.code) {
     qs.set('code', params.code);
   }
+  if (params.appToken) {
+    qs.set('appToken', params.appToken);
+  }
   if (fmt) {
     qs.set('fmt', fmt);
   }
@@ -165,8 +169,10 @@ export function apiSecurityShieldMiddleware(req: Request, res: Response, next: N
     pathStr.startsWith('/api/masstv/remux') ||
     pathStr.startsWith('/api/vod/download');
 
+  const isAppApiRoute = pathStr.startsWith('/api/app/');
+
   // Block automated CLI scrapers (curl, python-requests, Postman, wget, etc.) on JSON API routes from external IPs
-  if (!isLocalhost && !isMediaRoute && (!ua || SCRAPER_UA_REGEX.test(ua))) {
+  if (!isLocalhost && !isMediaRoute && ((!isAppApiRoute && !ua) || (ua && SCRAPER_UA_REGEX.test(ua)))) {
     return res.status(403).json({
       result: -1,
       error: 'Access Denied: Automated scraping tools and non-browser clients are blocked by Iron Shield.',
