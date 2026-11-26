@@ -1510,6 +1510,96 @@ function getCompetitionPriorityScore(compName: string): number {
   return 20;
 }
 
+function formatChannelIdToReadableName(channelId: string): string {
+  const id = String(channelId || "").trim().toLowerCase();
+  if (!id) return "";
+  const beinM = id.match(/beinsport\s*(\d+)/i);
+  if (beinM) return `beIN SPORTS ${beinM[1]} HD`;
+  const sscM = id.match(/ssc\s*(\d+)/i);
+  if (sscM) return `SSC ${sscM[1]} HD`;
+  const alkassM = id.match(/alkass\s*(\d+)/i);
+  if (alkassM) return `الكأس ${alkassM[1]} HD`;
+  const adM = id.match(/adsport\s*(\d+)/i);
+  if (adM) return `أبوظبي الرياضية ${adM[1]} HD`;
+  if (id.includes("ontime")) return "ON Time Sports 1 HD";
+  return id.replace(/^live_tv_/i, "").replace(/_/g, " ").toUpperCase();
+}
+
+export interface NormalizedMatchChannel {
+  channelId: string;
+  channelName: string;
+  commentator: string;
+  url: string;
+}
+
+function normalizeMatchChannelsList(
+  rawMatch: any,
+  matchedGame: any | null,
+  idx: number
+): {
+  channelId: string;
+  channelName: string;
+  commentator: string;
+  channels: NormalizedMatchChannel[];
+} {
+  const smartFallback = matchedGame
+    ? resolveSmartChannelForGame365(matchedGame, idx)
+    : { channelId: "", channelName: "" };
+
+  const rawComm = String(
+    rawMatch.commentator || rawMatch.commenter || rawMatch.voice || ""
+  ).trim();
+  const rawUrl = String(rawMatch.url || "").trim();
+
+  if (Array.isArray(rawMatch.channels) && rawMatch.channels.length > 0) {
+    const cleaned = rawMatch.channels
+      .map((c: any, cIdx: number) => {
+        const cId = String(c?.channelId || c?.id || rawMatch.channelId || smartFallback.channelId || "").trim();
+        const cName = String(
+          c?.channelName ||
+            c?.name ||
+            formatChannelIdToReadableName(cId) ||
+            smartFallback.channelName ||
+            `القناة ${cIdx + 1}`
+        ).trim();
+        const cComm = String(c?.commentator || c?.commenter || rawComm || "").trim();
+        const cUrl = String(c?.url || rawUrl || "").trim();
+        return { channelId: cId, channelName: cName, commentator: cComm, url: cUrl };
+      })
+      .filter((c: NormalizedMatchChannel) => Boolean(c.channelId || c.url || c.channelName));
+
+    if (cleaned.length > 0) {
+      return {
+        channelId: cleaned[0].channelId,
+        channelName: cleaned[0].channelName,
+        commentator: cleaned[0].commentator || rawComm,
+        channels: cleaned,
+      };
+    }
+  }
+
+  const chId = String(rawMatch.channelId || smartFallback.channelId || "").trim();
+  const chName = String(
+    rawMatch.channelName ||
+      rawMatch.channel_name ||
+      formatChannelIdToReadableName(chId) ||
+      smartFallback.channelName ||
+      "beIN SPORTS HD"
+  ).trim();
+
+  const singleList: NormalizedMatchChannel[] =
+    chId || rawUrl
+      ? [{ channelId: chId, channelName: chName, commentator: rawComm, url: rawUrl }]
+      : [];
+
+  return {
+    channelId: chId,
+    channelName: chName,
+    commentator: rawComm,
+    channels: singleList,
+  };
+}
+
 export async function buildTodayMatchesFrom365(): Promise<any[]> {
   const todayGames = await fetchAllScoresToday();
   if (!todayGames.length) return [];
@@ -1547,6 +1637,9 @@ export async function buildTodayMatchesFrom365(): Promise<any[]> {
         : "-";
 
     const chInfo = resolveSmartChannelForGame365(g, idx);
+    const tvChannels365: string[] = Array.isArray(g.tvNetworks)
+      ? g.tvNetworks.map((t: any) => String(t?.name || "").trim()).filter(Boolean)
+      : [];
     const formattedTime = formatRiyadhTime12h(g.startTime) || "اليوم";
     const statusText = isLive
       ? g.statusText || "مباشر"
@@ -1574,6 +1667,16 @@ export async function buildTodayMatchesFrom365(): Promise<any[]> {
       startTimeIso: g.startTime || "",
       channelId: chInfo.channelId,
       channelName: chInfo.channelName,
+      commentator: "",
+      tvChannels365,
+      channels: [
+        {
+          channelId: chInfo.channelId,
+          channelName: chInfo.channelName,
+          commentator: "",
+          url: "",
+        },
+      ],
       url: "",
       firstTeam: homeComp.name || "الفريق 1",
       firstTeamImage: homeLogo,
@@ -1604,7 +1707,7 @@ export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any
     const usedGameIds = new Set<number>();
     const nowMs = Date.now();
 
-    const enriched = matches.map((m) => {
+    const enriched = matches.map((m, idx) => {
       const t1 =
         (typeof m.firstTeam === "string" ? m.firstTeam : m.firstTeam?.name) ||
         m.homeTeam ||
@@ -1615,11 +1718,16 @@ export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any
         "";
 
       const fallbackTournament = m.tournament || m.competition || "مباريات اليوم";
+      const baseChannelInfo = normalizeMatchChannelsList(m, null, idx);
       const sanitizedBase = {
         ...m,
         tournament: fallbackTournament,
         competitionLogo: resolveCompetitionLogo(Number(m.competitionId || 0), fallbackTournament),
         time: cleanRawMatchTime(m.time),
+        channelId: baseChannelInfo.channelId,
+        channelName: baseChannelInfo.channelName,
+        commentator: baseChannelInfo.commentator,
+        channels: baseChannelInfo.channels,
         firstTeamScore: "-",
         secondTeamScore: "-",
         isLive365: false,
@@ -1688,6 +1796,11 @@ export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any
       const hasConfirmedLineups =
         Boolean(matchedGame.hasLineups) && (isLive || isFinished || isNearKickoff);
 
+      const matchedChannelInfo = normalizeMatchChannelsList(m, matchedGame, idx);
+      const tvChannels365: string[] = Array.isArray(matchedGame.tvNetworks)
+        ? matchedGame.tvNetworks.map((t: any) => String(t?.name || "").trim()).filter(Boolean)
+        : [];
+
       return {
         ...sanitizedBase,
         game365Id: Number(matchedGame.id),
@@ -1696,6 +1809,11 @@ export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any
         tournament: tournamentName,
         time: exactRiyadhTime,
         startTimeIso: matchedGame.startTime || "",
+        channelId: matchedChannelInfo.channelId,
+        channelName: matchedChannelInfo.channelName,
+        commentator: matchedChannelInfo.commentator,
+        channels: matchedChannelInfo.channels,
+        tvChannels365,
         hasLineups365: hasConfirmedLineups,
         hasStats365: Boolean(matchedGame.hasStats),
         status365Text: statusText,

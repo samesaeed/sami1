@@ -2205,23 +2205,39 @@ async function getFastEnrichedSportMatches(fgCode: string, lang: string): Promis
           return cachedEnrichedMatches.length > 0 ? cachedEnrichedMatches : fallback365Matches;
         }
 
-        const baseMatches = rawList.map((m: any, idx: number) => ({
-          id: String(m.id || m.match_id || `match_${idx}`),
-          title:
-            m.title ||
-            m.match_title ||
-            `${m.firstTeam || m.team1_name || 'الفريق الأول'} × ${m.secondtTeam || m.secondTeam || m.team2_name || 'الفريق الثاني'}`,
-          tournament: m.topic || m.championship || m.league_name || 'مباريات اليوم',
-          time: m.date ? String(m.date).replace(/[()]/g, '').trim() : (m.time || m.match_time || 'اليوم'),
-          channelId: String(m.channel || m.id_live || m.channel_id || ''),
-          url: m.url || '',
-          firstTeam: m.firstTeam || m.team1_name || m.first_team || 'الفريق 1',
-          firstTeamImage: proxyImageUrl(m.firstTeamImage || m.team1_logo || m.first_team_image, 160),
-          firstTeamScore: '-',
-          secondTeam: m.secondtTeam || m.secondTeam || m.team2_name || m.second_team || 'الفريق 2',
-          secondTeamImage: proxyImageUrl(m.secondtTeamImage || m.secondTeamImage || m.team2_logo || m.second_team_image, 160),
-          secondTeamScore: '-',
-        }));
+        const baseMatches = rawList.map((m: any, idx: number) => {
+          const rawChannels = Array.isArray(m.channels)
+            ? m.channels.map((c: any) => ({
+                channelId: String(c?.channelId || c?.id || c?.channel || '').trim(),
+                channelName: String(c?.channelName || c?.name || c?.channel_name || '').trim(),
+                commentator: String(c?.commentator || c?.commenter || c?.voice || '').trim(),
+                url: String(c?.url || m.url || '').trim(),
+              }))
+            : [];
+          const primaryChId = String(m.channel || m.id_live || m.channel_id || rawChannels[0]?.channelId || '').trim();
+          const primaryChName = String(m.channelName || m.channel_name || m.ch_name || rawChannels[0]?.channelName || '').trim();
+          const primaryComm = String(m.commentator || m.commenter || m.voice || rawChannels[0]?.commentator || '').trim();
+          return {
+            id: String(m.id || m.match_id || `match_${idx}`),
+            title:
+              m.title ||
+              m.match_title ||
+              `${m.firstTeam || m.team1_name || 'الفريق الأول'} × ${m.secondtTeam || m.secondTeam || m.team2_name || 'الفريق الثاني'}`,
+            tournament: m.topic || m.championship || m.league_name || 'مباريات اليوم',
+            time: m.date ? String(m.date).replace(/[()]/g, '').trim() : (m.time || m.match_time || 'اليوم'),
+            channelId: primaryChId,
+            channelName: primaryChName,
+            commentator: primaryComm,
+            channels: rawChannels.length > 0 ? rawChannels : undefined,
+            url: m.url || '',
+            firstTeam: m.firstTeam || m.team1_name || m.first_team || 'الفريق 1',
+            firstTeamImage: proxyImageUrl(m.firstTeamImage || m.team1_logo || m.first_team_image, 160),
+            firstTeamScore: '-',
+            secondTeam: m.secondtTeam || m.secondTeam || m.team2_name || m.second_team || 'الفريق 2',
+            secondTeamImage: proxyImageUrl(m.secondtTeamImage || m.secondTeamImage || m.team2_logo || m.second_team_image, 160),
+            secondTeamScore: '-',
+          };
+        });
 
         const matches = await enrichDramaLiveMatchesWith365(baseMatches);
         if (matches.length > 0) {
@@ -3919,7 +3935,8 @@ async function buildMasstvBeinOptionsForChannel(params: {
 }
 
 app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Request, res: Response) => {
-  if (req.path === '/api/app/resolve-channel' || req.body?.absoluteUrls === true) {
+  const isAppResolveRoute = req.path === '/api/app/resolve-channel';
+  if (isAppResolveRoute || req.body?.absoluteUrls === true) {
     const appAuth = verifyAppUserFromRequest(req);
     const appTokenParam = appAuth.valid ? appAuth.token : '';
     const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
@@ -3930,8 +3947,12 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
       if (typeof val !== 'string') return val;
       if (!val.startsWith('/api/')) return val;
       let nextVal = val;
-      if (appTokenParam && val.startsWith('/api/stream-proxy?') && !val.includes('appToken=')) {
-        nextVal += `&appToken=${encodeURIComponent(appTokenParam)}`;
+      if (
+        appTokenParam &&
+        (val.startsWith('/api/stream-proxy?') || val.startsWith('/api/masstv/remux/')) &&
+        !val.includes('appToken=')
+      ) {
+        nextVal += `${val.includes('?') ? '&' : '?'}appToken=${encodeURIComponent(appTokenParam)}`;
       }
       return baseUrl ? `${baseUrl}${nextVal}` : nextVal;
     };
@@ -3940,6 +3961,9 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
         const cloned = { ...payload };
         cloned.streamUrl = makeAbs(cloned.streamUrl);
         cloned.proxiedStreamUrl = makeAbs(cloned.proxiedStreamUrl);
+        if (isAppResolveRoute && typeof cloned.proxiedStreamUrl === 'string' && cloned.proxiedStreamUrl.startsWith('http')) {
+          cloned.streamUrl = cloned.proxiedStreamUrl;
+        }
         cloned.iframeUrl = makeAbs(cloned.iframeUrl);
         cloned.fallbackIframeUrl = makeAbs(cloned.fallbackIframeUrl);
         cloned.directIframeUrl = makeAbs(cloned.directIframeUrl);
@@ -3969,6 +3993,8 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
     if (!access.allowed) return sendBlockedNetworkResponse(res, access);
 
     const {
+      matchId = '',
+      game365Id = 0,
       channelId,
       channelName = '',
       fgCode = serverDb.settings.defaultFgCode || '232425',
@@ -3986,7 +4012,34 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
       backup,
     } = req.body || {};
 
-    let resolvedChannelId = String(channelId || req.body?.id || '');
+    let resolvedChannelId = String(channelId || req.body?.id || '').trim();
+    let resolvedChannelName = String(channelName || '').trim();
+    let matchedScheduleUrl = '';
+
+    // Allow external apps to click a match directly using matchId / game365Id (exact الاستراحة behavior)
+    if (!resolvedChannelId && (matchId || game365Id)) {
+      try {
+        const todayMatches = await getFastEnrichedSportMatches(String(fgCode || '232425'), 'ar');
+        const foundMatch = todayMatches.find(
+          (m: any) =>
+            (matchId && String(m.id) === String(matchId)) ||
+            (game365Id && Number(m.game365Id) === Number(game365Id))
+        );
+        if (foundMatch) {
+          const primaryCh =
+            Array.isArray(foundMatch.channels) && foundMatch.channels.length > 0
+              ? foundMatch.channels[0]
+              : null;
+          resolvedChannelId = String(primaryCh?.channelId || foundMatch.channelId || '').trim();
+          if (!resolvedChannelName) {
+            resolvedChannelName = String(primaryCh?.channelName || foundMatch.channelName || foundMatch.title || '').trim();
+          }
+          matchedScheduleUrl = String(primaryCh?.url || foundMatch.url || '').trim();
+        }
+      } catch {}
+    }
+
+    const effectiveChannelName = resolvedChannelName || String(channelName || '').trim();
     const netCode = extractRequestCode(req) || access.subscription?.code || '';
     const srvCfg = getGlobalServerControlConfig();
     let options: StreamSourceOption[] = [];
@@ -4064,7 +4117,7 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
       }
     }
 
-    const passedUrl = String(channelUrl || url || '').trim();
+    const passedUrl = String(channelUrl || url || matchedScheduleUrl || '').trim();
     const passedAgent = String(channelAgent || agent || '').trim();
     const passedBackup = String(channelBackup || backup || '').trim();
 
@@ -4072,7 +4125,7 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
     let isBein = false;
     if (!directRawUrl && srvCfg.enableMasstv !== false) {
       const mtvBeinOptions = await buildMasstvBeinOptionsForChannel({
-        channelName,
+        channelName: effectiveChannelName,
         resolvedChannelId,
         netCode,
       });
@@ -4194,7 +4247,7 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
       if (!liveObj || (!liveObj.url && !liveObj.backup)) {
         const fallbackQuery =
           LEGACY_CHANNEL_SEARCH_MAP[resolvedChannelId] ||
-          String(channelName || resolvedChannelId)
+          String(effectiveChannelName || resolvedChannelId)
             .replace(/^live_tv_/i, '')
             .replace(/\([^)]*\)/g, '')
             .trim();
@@ -4363,7 +4416,7 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
     if (!chosenResolved) {
       const fallbackQuery =
         LEGACY_CHANNEL_SEARCH_MAP[resolvedChannelId] ||
-        String(channelName || resolvedChannelId)
+        String(effectiveChannelName || resolvedChannelId)
           .replace(/^live_tv_/i, '')
           .replace(/\([^)]*\)/g, '')
           .trim();
@@ -5731,7 +5784,166 @@ app.post('/api/app/favorites', (req: Request, res: Response) => {
   return res.json({ result: 0, user: updated });
 });
 
-// 7. Unified Sports App Home Bundle (Matches + Highlights + Sports Channels + Announcement)
+function formatMatchForApp(baseUrl: string, m: any) {
+  const channels =
+    Array.isArray(m.channels) && m.channels.length > 0
+      ? m.channels.map((c: any) => ({
+          channelId: String(c?.channelId || c?.id || m.channelId || '').trim(),
+          channelName: String(c?.channelName || c?.name || m.channelName || 'beIN SPORTS HD').trim(),
+          commentator: String(c?.commentator || m.commentator || '').trim(),
+          url: String(c?.url || m.url || '').trim(),
+        }))
+      : m.channelId || m.url
+      ? [
+          {
+            channelId: String(m.channelId || '').trim(),
+            channelName: String(m.channelName || 'beIN SPORTS HD').trim(),
+            commentator: String(m.commentator || '').trim(),
+            url: String(m.url || '').trim(),
+          },
+        ]
+      : [];
+
+  const primaryCh = channels[0] || {
+    channelId: String(m.channelId || '').trim(),
+    channelName: String(m.channelName || 'beIN SPORTS HD').trim(),
+    commentator: String(m.commentator || '').trim(),
+    url: String(m.url || '').trim(),
+  };
+
+  return {
+    id: String(m.id || ''),
+    game365Id: m.game365Id ? Number(m.game365Id) : null,
+    title: String(m.title || `${m.firstTeam || 'الفريق 1'} × ${m.secondTeam || 'الفريق 2'}`),
+    tournament: String(m.tournament || 'مباريات اليوم'),
+    competitionId: Number(m.competitionId || 0),
+    competitionLogo: absolutizeApiImage(baseUrl, m.competitionLogo),
+    time: String(m.time || 'اليوم'),
+    startTimeIso: String(m.startTimeIso || ''),
+    status365Text: String(m.status365Text || 'لم تبدأ'),
+    gameTimeDisplay365: String(m.gameTimeDisplay365 || ''),
+    isLive365: Boolean(m.isLive365),
+    isFinished365: Boolean(m.isFinished365),
+    hasLineups365: Boolean(m.hasLineups365),
+    hasStats365: Boolean(m.hasStats365),
+    firstTeam: String(m.firstTeam || 'الفريق 1'),
+    firstTeamImage: absolutizeApiImage(baseUrl, m.firstTeamImage),
+    firstTeamScore: String(m.firstTeamScore ?? '-'),
+    secondTeam: String(m.secondTeam || 'الفريق 2'),
+    secondTeamImage: absolutizeApiImage(baseUrl, m.secondTeamImage),
+    secondTeamScore: String(m.secondTeamScore ?? '-'),
+    channelId: primaryCh.channelId,
+    channelName: primaryCh.channelName,
+    commentator: primaryCh.commentator,
+    url: primaryCh.url,
+    channels,
+    tvChannels365: Array.isArray(m.tvChannels365) ? m.tvChannels365 : [],
+  };
+}
+
+function extractScheduleChannelsFromMatches(formattedMatches: ReturnType<typeof formatMatchForApp>[]) {
+  const seen = new Set<string>();
+  const list: Array<{
+    channelId: string;
+    channelName: string;
+    commentator: string;
+    url: string;
+    matchId: string;
+    game365Id: number | null;
+    matchTitle: string;
+    tournament: string;
+    time: string;
+    isLive365: boolean;
+    firstTeam: string;
+    secondTeam: string;
+    firstTeamImage: string;
+    secondTeamImage: string;
+  }> = [];
+
+  for (const match of formattedMatches) {
+    for (const ch of match.channels) {
+      const chKey = `${ch.channelId || ch.channelName}::${match.id}`;
+      if (!ch.channelId && !ch.url && !ch.channelName) continue;
+      if (seen.has(chKey)) continue;
+      seen.add(chKey);
+      list.push({
+        channelId: ch.channelId,
+        channelName: ch.channelName,
+        commentator: ch.commentator,
+        url: ch.url,
+        matchId: match.id,
+        game365Id: match.game365Id,
+        matchTitle: match.title,
+        tournament: match.tournament,
+        time: match.time,
+        isLive365: match.isLive365,
+        firstTeam: match.firstTeam,
+        secondTeam: match.secondTeam,
+        firstTeamImage: match.firstTeamImage,
+        secondTeamImage: match.secondTeamImage,
+      });
+    }
+  }
+  return list;
+}
+
+function absolutizeMatchCenterData(baseUrl: string, mc: any) {
+  if (!mc || typeof mc !== 'object') return mc;
+  const mapTeam = (team: any) => {
+    if (!team) return team;
+    const mapPlayer = (p: any) => ({
+      ...p,
+      photo: absolutizeApiImage(baseUrl, p.photo),
+      countryFlag: absolutizeApiImage(baseUrl, p.countryFlag),
+    });
+    return {
+      ...team,
+      logo: absolutizeApiImage(baseUrl, team.logo),
+      lineup: team.lineup
+        ? {
+            ...team.lineup,
+            starters: Array.isArray(team.lineup.starters) ? team.lineup.starters.map(mapPlayer) : [],
+            substitutes: Array.isArray(team.lineup.substitutes) ? team.lineup.substitutes.map(mapPlayer) : [],
+            missing: Array.isArray(team.lineup.missing) ? team.lineup.missing.map(mapPlayer) : [],
+            coach: team.lineup.coach
+              ? {
+                  ...team.lineup.coach,
+                  photo: absolutizeApiImage(baseUrl, team.lineup.coach.photo),
+                  countryFlag: absolutizeApiImage(baseUrl, team.lineup.coach.countryFlag),
+                }
+              : undefined,
+          }
+        : undefined,
+    };
+  };
+
+  return {
+    ...mc,
+    competitionLogo: absolutizeApiImage(baseUrl, mc.competitionLogo),
+    homeTeam: mapTeam(mc.homeTeam),
+    awayTeam: mapTeam(mc.awayTeam),
+    events: Array.isArray(mc.events)
+      ? mc.events.map((ev: any) => ({
+          ...ev,
+          playerPhoto: absolutizeApiImage(baseUrl, ev.playerPhoto),
+          secondaryPlayerPhoto: absolutizeApiImage(baseUrl, ev.secondaryPlayerPhoto),
+        }))
+      : [],
+    topPerformers: Array.isArray(mc.topPerformers)
+      ? mc.topPerformers.map((cat: any) => ({
+          ...cat,
+          homePlayer: cat.homePlayer
+            ? { ...cat.homePlayer, photo: absolutizeApiImage(baseUrl, cat.homePlayer.photo) }
+            : undefined,
+          awayPlayer: cat.awayPlayer
+            ? { ...cat.awayPlayer, photo: absolutizeApiImage(baseUrl, cat.awayPlayer.photo) }
+            : undefined,
+        }))
+      : undefined,
+  };
+}
+
+// 7. Unified Sports App Home Bundle (Matches Schedule + Match Channels ONLY + Highlights + Announcement — Exact الاستراحة Flow)
 app.get('/api/app/home', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
@@ -5739,20 +5951,14 @@ app.get('/api/app/home', async (req: Request, res: Response) => {
 
     const baseUrl = getRequestBaseUrl(req);
     const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
-    const netCode = extractRequestCode(req) || access.subscription?.code || '';
 
-    const [matchesRaw, highlightsRaw, sportsChannelsRaw] = await Promise.all([
+    const [matchesRaw, highlightsRaw] = await Promise.all([
       getFastEnrichedSportMatches(fgCode, 'ar').catch(() => []),
       fetchLiveMatchHighlights({}).catch(() => []),
-      getMasstvLiveChannels('442', '', netCode, 60).catch(() => []),
     ]);
 
-    const matches = matchesRaw.map((m: any) => ({
-      ...m,
-      firstTeamImage: absolutizeApiImage(baseUrl, m.firstTeamImage),
-      secondTeamImage: absolutizeApiImage(baseUrl, m.secondTeamImage),
-      competitionLogo: absolutizeApiImage(baseUrl, m.competitionLogo),
-    }));
+    const matches = matchesRaw.map((m: any) => formatMatchForApp(baseUrl, m));
+    const matchChannels = extractScheduleChannelsFromMatches(matches);
 
     const highlights = highlightsRaw
       .filter((h) => !h.isShort)
@@ -5762,14 +5968,6 @@ app.get('/api/app/home', async (req: Request, res: Response) => {
         image: absolutizeApiImage(baseUrl, h.image),
       }));
 
-    const sportsChannels = sportsChannelsRaw
-      .filter((ch: any) => !serverDb.overrides[String(ch.id)]?.hidden)
-      .map((ch: any) => applyOverrideToItem(ch))
-      .map((ch: any) => ({
-        ...ch,
-        image: absolutizeApiImage(baseUrl, ch.image),
-      }));
-
     res.json({
       result: 0,
       brandName: serverDb.settings.brandName || 'سامي بلس+',
@@ -5777,15 +5975,15 @@ app.get('/api/app/home', async (req: Request, res: Response) => {
       whatsappNumber: serverDb.settings.whatsappNumber || '',
       serverTime: new Date().toISOString(),
       matches,
+      matchChannels,
       highlights,
-      sportsChannels,
     });
   } catch (err: any) {
     res.status(500).json({ result: -1, error: err.message || 'تعذر جلب بيانات الرئيسية' });
   }
 });
 
-// 8. Sports App Matches, Highlights, Shorts, Topics, Channels, Match Center (with absolute image URLs)
+// 8. Sports App Matches Schedule (Exact الاستراحة Schema + Broadcasting Channels per Match)
 app.get('/api/app/matches', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
@@ -5794,37 +5992,93 @@ app.get('/api/app/matches', async (req: Request, res: Response) => {
     const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
     const lang = String(req.query.lang || 'ar');
     const matchesRaw = await getFastEnrichedSportMatches(fgCode, lang);
-    const matches = matchesRaw.map((m: any) => ({
-      ...m,
-      firstTeamImage: absolutizeApiImage(baseUrl, m.firstTeamImage),
-      secondTeamImage: absolutizeApiImage(baseUrl, m.secondTeamImage),
-      competitionLogo: absolutizeApiImage(baseUrl, m.competitionLogo),
-    }));
-    res.json({ result: 0, matches });
+    const matches = matchesRaw.map((m: any) => formatMatchForApp(baseUrl, m));
+    const matchChannels = extractScheduleChannelsFromMatches(matches);
+    res.json({ result: 0, total: matches.length, matches, matchChannels });
   } catch (err: any) {
-    res.status(500).json({ result: -1, matches: [], error: err.message });
+    res.status(500).json({ result: -1, matches: [], matchChannels: [], error: err.message });
   }
 });
 
+// Match Center: Lineups, Formations, Live Stats, Events Timeline, Predictions + Match Stream Watch Info
 app.get('/api/app/match-center', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
     if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+    const baseUrl = getRequestBaseUrl(req);
+    const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
+    const matchId = String(req.query.matchId || req.query.id || '').trim();
     let gameId = Number(req.query.gameId || 0);
-    const team1 = String(req.query.team1 || '').trim();
-    const team2 = String(req.query.team2 || '').trim();
+    const rawUrl = String(req.query.url || '').trim();
+    let team1 = String(req.query.team1 || '').trim();
+    let team2 = String(req.query.team2 || '').trim();
+
+    if (!gameId && rawUrl) {
+      const idMatch = rawUrl.match(/#id=(\d+)/i) || rawUrl.match(/gameId=(\d+)/i) || rawUrl.match(/(\d{6,8})/);
+      if (idMatch) {
+        gameId = Number(idMatch[1]);
+      }
+    }
+
+    const todayMatches = await getFastEnrichedSportMatches(fgCode, 'ar').catch(() => []);
+    const matchedScheduleRaw = todayMatches.find(
+      (m: any) =>
+        (matchId && String(m.id) === matchId) ||
+        (gameId && Number(m.game365Id) === gameId) ||
+        (team1 &&
+          team2 &&
+          String(m.firstTeam || '').trim().includes(team1) &&
+          String(m.secondTeam || '').trim().includes(team2))
+    );
+
+    const formattedMatch = matchedScheduleRaw ? formatMatchForApp(baseUrl, matchedScheduleRaw) : null;
+    if (!gameId && formattedMatch?.game365Id) {
+      gameId = Number(formattedMatch.game365Id);
+    }
+    if (!team1 && formattedMatch) team1 = formattedMatch.firstTeam;
+    if (!team2 && formattedMatch) team2 = formattedMatch.secondTeam;
+
     if (!gameId && (team1 || team2)) {
       const foundId = await findGame365ByTeams(team1, team2);
       if (foundId) gameId = foundId;
     }
+
+    const watchInfo = formattedMatch
+      ? {
+          matchId: formattedMatch.id,
+          game365Id: formattedMatch.game365Id,
+          title: formattedMatch.title,
+          channelId: formattedMatch.channelId,
+          channelName: formattedMatch.channelName,
+          commentator: formattedMatch.commentator,
+          url: formattedMatch.url,
+          channels: formattedMatch.channels,
+        }
+      : null;
+
     if (!gameId) {
-      return res.status(404).json({ result: 1, error: 'لم يتم العثور على المباراة في 365Scores' });
+      return res.status(404).json({
+        result: 1,
+        error: 'لم يتم العثور على المباراة في 365Scores',
+        watchInfo,
+      });
     }
+
     const data = await fetchMatchCenter365(gameId);
     if (!data) {
-      return res.status(404).json({ result: 1, error: 'تعذر جلب تفاصيل المباراة حالياً' });
+      return res.status(404).json({
+        result: 1,
+        error: 'تعذر جلب تفاصيل التشكيلة والإحصائيات لهذه المباراة حالياً',
+        watchInfo,
+      });
     }
-    return res.json({ result: 0, data });
+
+    return res.json({
+      result: 0,
+      data: absolutizeMatchCenterData(baseUrl, data),
+      watchInfo,
+    });
   } catch (err: any) {
     return res.status(500).json({ result: 1, error: err.message });
   }
@@ -5846,23 +6100,41 @@ app.get('/api/app/highlights', async (req: Request, res: Response) => {
   }
 });
 
+// Returns ONLY the broadcasting channels tied to today's scheduled matches (no random channel dumps unless explicit categoryId/topicId is requested)
 app.get('/api/app/channels', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
     if (!access.allowed) return sendBlockedNetworkResponse(res, access);
     const baseUrl = getRequestBaseUrl(req);
+    const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
     const netCode = extractRequestCode(req) || access.subscription?.code || '';
-    const catId = String(req.query.categoryId || req.query.topicId || '442');
-    const q = String(req.query.q || '').trim();
-    const channelsRaw = await getMasstvLiveChannels(catId, q, netCode, 400);
-    const channels = channelsRaw
-      .filter((ch: any) => !serverDb.overrides[String(ch.id)]?.hidden)
-      .map((ch: any) => applyOverrideToItem(ch))
-      .map((ch: any) => ({
-        ...ch,
-        image: absolutizeApiImage(baseUrl, ch.image),
-      }));
-    res.json({ result: 0, channels });
+    const explicitCatId = String(req.query.categoryId || req.query.topicId || '').trim();
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    if (explicitCatId) {
+      const channelsRaw = await getMasstvLiveChannels(explicitCatId, q, netCode, 400);
+      const channels = channelsRaw
+        .filter((ch: any) => !serverDb.overrides[String(ch.id)]?.hidden)
+        .map((ch: any) => applyOverrideToItem(ch))
+        .map((ch: any) => ({
+          ...ch,
+          image: absolutizeApiImage(baseUrl, ch.image),
+        }));
+      return res.json({ result: 0, mode: 'category', channels });
+    }
+
+    const matchesRaw = await getFastEnrichedSportMatches(fgCode, 'ar');
+    const matches = matchesRaw.map((m: any) => formatMatchForApp(baseUrl, m));
+    let matchChannels = extractScheduleChannelsFromMatches(matches);
+    if (q) {
+      matchChannels = matchChannels.filter(
+        (c) =>
+          c.channelName.toLowerCase().includes(q) ||
+          c.matchTitle.toLowerCase().includes(q) ||
+          c.tournament.toLowerCase().includes(q)
+      );
+    }
+    return res.json({ result: 0, mode: 'schedule', channels: matchChannels });
   } catch (err: any) {
     res.status(500).json({ result: -1, channels: [], error: err.message });
   }
@@ -5883,14 +6155,12 @@ app.get('/api/app/guide', (req: Request, res: Response) => {
       logout: 'POST /api/app/logout',
     },
     sportsAndStreaming: {
-      homeBundle: 'GET /api/app/home',
-      matches: 'GET /api/app/matches',
-      matchCenter365: 'GET /api/app/match-center?gameId=... or ?team1=...&team2=...',
+      homeBundle: 'GET /api/app/home (Returns matches schedule + matchChannels strictly from today matches + highlights)',
+      matchesSchedule: 'GET /api/app/matches (Returns all today matches with live scores, 365Scores flags, and channels[])',
+      matchCenter365: 'GET /api/app/match-center?gameId=... or ?matchId=... or ?team1=...&team2=... (Lineups, pitch formations, stats, events, predictions + watchInfo)',
+      scheduleChannels: 'GET /api/app/channels (Returns channels strictly from today match schedule)',
       highlights: 'GET /api/app/highlights?league=all',
-      channels: 'GET /api/app/channels?categoryId=442',
-      topics: 'GET /api/topics?type=tv',
-      quickSearch: 'GET /api/quick-search?q=...',
-      resolveStream: 'POST /api/app/resolve-channel { channelId, channelName, optionIndex?, autoProbe? }',
+      resolveStream: 'POST /api/app/resolve-channel { matchId?, channelId?, channelName?, url?, optionIndex?, autoProbe? }',
     },
   });
 });

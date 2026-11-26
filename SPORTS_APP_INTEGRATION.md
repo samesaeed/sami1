@@ -93,48 +93,93 @@ User-Agent: SamiPlusSportsApp/1.0
 
 ---
 
-## 3. بيانات الرياضة والمباريات والقنوات
+## 3. نظام المباريات والتشكيلات والبث (نفس نظام الاستراحة تماماً — بدون قنوات عشوائية)
 
 > جميع المسارات التالية تقبل `Authorization: Bearer <token>` (للمستخدم المسجل) **أو** `X-Subscription-Code: <CODE>` (لأصحاب الشبكات).
 
-### أ) باقة الشاشة الرئيسية الموحدة (طلب واحد شامل وسريع)
-- **Endpoint:** `GET /api/app/home`
-- **يرجع:**
+### أ) باقة الشاشة الرئيسية الموحدة (`GET /api/app/home`)
+- **ترجع في طلب واحد:**
   - `brandName`, `announcement`, `whatsappNumber`, `serverTime`
-  - `matches`: مباريات اليوم مدموجة مع النتائج المباشرة وشعارات الأندية والبطولات من 365Scores
-  - `highlights`: أحدث ملخصات وأهداف المباريات
-  - `sportsChannels`: القنوات الرياضية الرئيسية جاهزة للعرض
+  - `matches`: **جدول مباريات اليوم** مدموجاً مع النتائج المباشرة وشعارات الأندية والبطولات وحقول التشكيلة والإحصائيات (`hasLineups365`, `hasStats365`) **والقنوات الناقلة الخاصة بكل مباراة** (`channels[]`, `channelId`, `channelName`, `commentator`).
+  - `matchChannels`: قائمة القنوات الناقلة **المستخرجة حصرياً من مباريات الجدول فقط** (لا توجد قنوات عشوائية).
+  - `highlights`: أحدث ملخصات وأهداف المباريات.
 
-### ب) جدول المباريات المباشرة
-- **Endpoint:** `GET /api/app/matches`
-- كل مباراة تحتوي على: `id`, `title`, `tournament`, `time`, `channelId`, `url`, `firstTeam`, `firstTeamImage`, `firstTeamScore`, `secondTeam`, `secondTeamImage`, `secondTeamScore`, `game365Id`, `status365Text`, `gameTimeDisplay365`, `isLive365`.
+### ب) جدول المباريات التفصيلي (`GET /api/app/matches`)
+- كل مباراة في `matches` تحتوي على نفس بيانات الاستراحة بالضبط:
+  ```json
+  {
+    "id": "match_123",
+    "game365Id": 4123456,
+    "title": "ريال مدريد × برشلونة",
+    "tournament": "الدوري الإسباني",
+    "competitionLogo": "https://...",
+    "time": "10:00 م",
+    "status365Text": "مباشر",
+    "gameTimeDisplay365": "65'",
+    "isLive365": true,
+    "isFinished365": false,
+    "hasLineups365": true,
+    "hasStats365": true,
+    "firstTeam": "ريال مدريد",
+    "firstTeamImage": "https://...",
+    "firstTeamScore": "2",
+    "secondTeam": "برشلونة",
+    "secondTeamImage": "https://...",
+    "secondTeamScore": "1",
+    "channelId": "live_tv_beinsport1",
+    "channelName": "beIN SPORTS 1 HD",
+    "commentator": "عصام الشوالي",
+    "channels": [
+      {
+        "channelId": "live_tv_beinsport1",
+        "channelName": "beIN SPORTS 1 HD",
+        "commentator": "عصام الشوالي",
+        "url": ""
+      }
+    ]
+  }
+  ```
 
-### ج) مركز المباراة (365Scores — التشكيلات والإحصائيات والأحداث)
-- **Endpoint:** `GET /api/app/match-center?gameId=<game365Id>`
-- أو بالبحث بأسماء الفريقين: `GET /api/app/match-center?team1=ريال مدريد&team2=برشلونة`
+### ج) مركز المباراة — التشكيلة والملعب والإحصائيات والأحداث (`GET /api/app/match-center`)
+- يمكنك الطلب بأي طريقة من التالية:
+  - `GET /api/app/match-center?gameId=<game365Id>`
+  - أو `GET /api/app/match-center?matchId=<match.id>`
+  - أو `GET /api/app/match-center?team1=ريال مدريد&team2=برشلونة`
+- **الاستجابة تحتوي على:**
+  - `data`:
+    - `homeTeam.lineup` و `awayTeam.lineup`: التشكيلة الرسمية (`formation` مثل `4-3-3`)، قائمة الأساسيين (`starters` مع إحداثيات الملعب `yardFormation.fieldLine` و `fieldSide`، ورقم القميص، والتقييم، والصورة، والجنسية، والعمر، والطول)، الاحتياط (`substitutes`)، الغائبين (`missing`)، والمدرب (`coach`).
+    - `stats`: جميع إحصائيات المباراة (`homeValue`, `awayValue`, `homePct`, `awayPct`, `isPrimary`).
+    - `events`: الخط الزمني للأحداث (أهداف، بطاقات، تبديلات، VAR).
+    - `predictions`: تصويت الجماهير وتوقعات الفوز (`homePct`, `drawPct`, `awayPct`).
+    - `topPerformers`: نجوم المباراة، الملعب (`venue`)، والحكم (`referee`).
+  - `watchInfo`: بيانات القناة الناقلة للمباراة (`matchId`, `channelId`, `channelName`, `commentator`, `channels[]`) ليتمكن المستخدم من الضغط على زر **"مشاهدة البث المباشر"** مباشرة من داخل شاشة التشكيلة مثل الاستراحة تماماً.
 
-### د) ملخصات المباريات والمقاطع القصيرة
+### د) قنوات المباريات فقط وملخصات المباريات
+- **قنوات الجدول فقط (بدون قنوات عشوائية):** `GET /api/app/channels`
 - **الملخصات:** `GET /api/app/highlights?league=all`
 - **الريلز/المقاطع القصيرة:** `GET /api/sport-shorts?category=all`
 
-### هـ) الباقات والقنوات والبحث
-- **القنوات الرياضية (MASSTV + القنوات الخاصة):** `GET /api/app/channels?categoryId=442`
-- **كل الباقات:** `GET /api/topics?type=tv`
-- **قنوات باقة معينة:** `GET /api/channels?topicId=<TOPIC_ID>`
-- **البحث السريع الشامل:** `GET /api/quick-search?q=bein`
-
 ---
 
-## 4. تشغيل البث المباشر وتبديل السيرفرات والجودات
+## 4. فتح بث المباراة مباشرة عند الضغط عليها (`POST /api/app/resolve-channel`)
 
-عندما يضغط المستخدم على مباراة أو قناة لمشاهدتها:
+عندما يضغط المستخدم على أي مباراة في الجدول (أو على زر قناة داخل البطاقة أو داخل شاشة التشكيلة):
 - **Endpoint:** `POST /api/app/resolve-channel`
-- **Body (JSON):**
+- **Body (JSON) — الطريقة الأسهل (بمعرف المباراة مباشرة):**
 ```json
 {
-  "channelId": "معرف_القناة_من_المباراة_أو_القائمة",
-  "channelName": "beIN Sports 1",
-  "url": "حقل_url_إن_وجد",
+  "matchId": "match.id",
+  "optionIndex": 0,
+  "autoProbe": true
+}
+```
+- **أو بتمرير القناة المحددة من `match.channels` (عند وجود أكثر من قناة/معلق للمباراة):**
+```json
+{
+  "matchId": "match.id",
+  "channelId": "live_tv_beinsport1",
+  "channelName": "beIN SPORTS 1 HD",
+  "url": "match.url",
   "optionIndex": 0,
   "autoProbe": true
 }
@@ -144,7 +189,7 @@ User-Agent: SamiPlusSportsApp/1.0
 {
   "result": 0,
   "activeOptionIndex": 0,
-  "selectedServerLabel": "beIN Sports 1 FHD",
+  "selectedServerLabel": "FHD 1080p",
   "streamUrl": "https://.../api/stream-proxy?s=...&appToken=spapp_...",
   "mediaType": "hls",
   "iframeUrl": null,
@@ -190,7 +235,7 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
   return data;
 }
 
-// 1) تسجيل يدوي
+// 1) تسجيل يدوي / دخول / Google
 export async function registerUser(name: string, emailOrPhone: string, password: string) {
   const isEmail = emailOrPhone.includes('@');
   const data = await apiRequest<{ token: string; user: any }>('/api/app/register', {
@@ -206,7 +251,6 @@ export async function registerUser(name: string, emailOrPhone: string, password:
   return data;
 }
 
-// 2) دخول يدوي
 export async function loginUser(identifier: string, password: string) {
   const data = await apiRequest<{ token: string; user: any }>('/api/app/login', {
     method: 'POST',
@@ -216,7 +260,6 @@ export async function loginUser(identifier: string, password: string) {
   return data;
 }
 
-// 3) دخول Google (بدون Firebase)
 export async function loginWithGoogleToken(idToken: string) {
   const data = await apiRequest<{ token: string; user: any }>('/api/app/auth/google', {
     method: 'POST',
@@ -226,14 +269,35 @@ export async function loginWithGoogleToken(idToken: string) {
   return data;
 }
 
-// 4) جلب الرئيسية (مباريات + ملخصات + قنوات)
-export const fetchHomeData = () => apiRequest<any>('/api/app/home');
+// 2) جلب جدول المباريات مع نتائج 365Scores وقنوات البث الخاصة بها
+export const fetchMatchesSchedule = () => apiRequest<any>('/api/app/matches');
 
-// 5) تشغيل قناة أو مباراة
-export const resolveStream = (channelId: string, channelName: string, url = '', optionIndex = 0) =>
+// 3) جلب التشكيلة والإحصائيات والأحداث لمباراة
+export const fetchMatchCenter = (match: { id: string; game365Id?: number | null; firstTeam?: string; secondTeam?: string }) => {
+  const params = new URLSearchParams();
+  if (match.game365Id) params.set('gameId', String(match.game365Id));
+  if (match.id) params.set('matchId', match.id);
+  if (match.firstTeam) params.set('team1', match.firstTeam);
+  if (match.secondTeam) params.set('team2', match.secondTeam);
+  return apiRequest<any>(`/api/app/match-center?${params.toString()}`);
+};
+
+// 4) فتح بث المباراة مباشرة عند الضغط عليها (أو اختيار قناة معينة منها)
+export const watchMatch = (
+  match: { id: string; channelId: string; channelName: string; url?: string },
+  selectedChannel?: { channelId: string; channelName: string; url?: string },
+  optionIndex = 0
+) =>
   apiRequest<any>('/api/app/resolve-channel', {
     method: 'POST',
-    body: JSON.stringify({ channelId, channelName, url, optionIndex, autoProbe: true }),
+    body: JSON.stringify({
+      matchId: match.id,
+      channelId: selectedChannel?.channelId || match.channelId,
+      channelName: selectedChannel?.channelName || match.channelName,
+      url: selectedChannel?.url || match.url || '',
+      optionIndex,
+      autoProbe: true,
+    }),
   });
 ```
 
@@ -309,14 +373,31 @@ class SportsServerApi {
     return data;
   }
 
-  Future<Map<String, dynamic>> getHome() async {
-    final res = await http.get(Uri.parse('$baseUrl/api/app/home'), headers: _headers);
+  Future<Map<String, dynamic>> getMatchesSchedule() async {
+    final res = await http.get(Uri.parse('$baseUrl/api/app/matches'), headers: _headers);
     return jsonDecode(res.body);
   }
 
-  Future<Map<String, dynamic>> resolveChannel({
-    required String channelId,
-    required String channelName,
+  Future<Map<String, dynamic>> getMatchCenter({
+    required String matchId,
+    int? game365Id,
+    String team1 = '',
+    String team2 = '',
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/app/match-center').replace(queryParameters: {
+      'matchId': matchId,
+      if (game365Id != null) 'gameId': game365Id.toString(),
+      if (team1.isNotEmpty) 'team1': team1,
+      if (team2.isNotEmpty) 'team2': team2,
+    });
+    final res = await http.get(uri, headers: _headers);
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> watchMatch({
+    required String matchId,
+    String channelId = '',
+    String channelName = '',
     String url = '',
     int optionIndex = 0,
   }) async {
@@ -324,6 +405,7 @@ class SportsServerApi {
       Uri.parse('$baseUrl/api/app/resolve-channel'),
       headers: _headers,
       body: jsonEncode({
+        'matchId': matchId,
         'channelId': channelId,
         'channelName': channelName,
         'url': url,
@@ -335,3 +417,4 @@ class SportsServerApi {
   }
 }
 ```
+
