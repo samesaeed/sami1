@@ -29,12 +29,24 @@ if (!WA_API_KEY || WA_API_KEY.length < 12) {
   process.exit(1);
 }
 
+function sanitizeDatabaseUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+const SAFE_DATABASE_URL = sanitizeDatabaseUrl(DATABASE_URL);
+
 const pool = new Pool({
-  connectionString: DATABASE_URL,
+  connectionString: SAFE_DATABASE_URL,
   max: 5,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 15_000,
-  ssl: DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+  ssl: SAFE_DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
 });
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'warn' });
