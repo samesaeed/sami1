@@ -91,6 +91,10 @@ User-Agent: SamiPlusSportsApp/1.0
 - `POST /api/app/favorites` ← الجسم `{ "favorites": ["channel_id_1", "channel_id_2"] }`.
 - `POST /api/app/logout` ← يلغي التوكن الحالي.
 
+### هـ) التحقق برمز واتساب (OTP) عبر البوابة المستقلة
+- **إرسال رمز التحقق:** `POST /api/app/whatsapp/send-otp` ← الجسم `{ "phone": "770000000" }` (يرجع `{ result: 0, phone, expiresInSeconds: 300 }`).
+- **التحقق من الرمز:** `POST /api/app/whatsapp/verify-otp` ← الجسم `{ "phone": "770000000", "code": "123456" }` (يرجع `{ result: 0, verified: true, phone }`).
+
 ---
 
 ## 3. نظام المباريات والتشكيلات والبث (نفس نظام الاستراحة تماماً — بدون قنوات عشوائية)
@@ -104,16 +108,20 @@ User-Agent: SamiPlusSportsApp/1.0
   - `matchChannels`: قائمة القنوات الناقلة **المستخرجة حصرياً من مباريات الجدول فقط** (لا توجد قنوات عشوائية).
   - `highlights`: أحدث ملخصات وأهداف المباريات.
 
-### ب) جدول المباريات التفصيلي (`GET /api/app/matches`)
-- كل مباراة في `matches` تحتوي على نفس بيانات الاستراحة بالضبط:
+### ب) جدول المباريات التفصيلي والتقويم (`GET /api/app/matches?date=YYYY-MM-DD`)
+- يدعم جلب مباريات **اليوم، الأيام السابقة، والأيام القادمة** عبر معامل `?date=YYYY-MM-DD` (بدون `?date` يجلب مباريات اليوم تلقائياً مدموجة من المصدر الأساسي و 365Scores).
+- **كل مباراة** في `/api/app/home` و `/api/app/matches` تحتوي على `id` و `gameId` (رقم 365Scores) و `game365Id` و `channels[]` كاملة (حتى مباريات الأيام الأخرى ومباريات 365Scores يتم ربطها تلقائياً بقنواتها المناسبة):
   ```json
   {
     "id": "match_123",
+    "gameId": 4123456,
     "game365Id": 4123456,
     "title": "ريال مدريد × برشلونة",
     "tournament": "الدوري الإسباني",
+    "competitionId": 11,
     "competitionLogo": "https://...",
     "time": "10:00 م",
+    "startTimeIso": "2026-11-26T20:00:00.000Z",
     "status365Text": "مباشر",
     "gameTimeDisplay365": "65'",
     "isLive365": true,
@@ -142,17 +150,12 @@ User-Agent: SamiPlusSportsApp/1.0
 
 ### ج) مركز المباراة — التشكيلة والملعب والإحصائيات والأحداث (`GET /api/app/match-center`)
 - يمكنك الطلب بأي طريقة من التالية:
-  - `GET /api/app/match-center?gameId=<game365Id>`
+  - `GET /api/app/match-center?gameId=<gameId>`
   - أو `GET /api/app/match-center?matchId=<match.id>`
   - أو `GET /api/app/match-center?team1=ريال مدريد&team2=برشلونة`
 - **الاستجابة تحتوي على:**
-  - `data`:
-    - `homeTeam.lineup` و `awayTeam.lineup`: التشكيلة الرسمية (`formation` مثل `4-3-3`)، قائمة الأساسيين (`starters` مع إحداثيات الملعب `yardFormation.fieldLine` و `fieldSide`، ورقم القميص، والتقييم، والصورة، والجنسية، والعمر، والطول)، الاحتياط (`substitutes`)، الغائبين (`missing`)، والمدرب (`coach`).
-    - `stats`: جميع إحصائيات المباراة (`homeValue`, `awayValue`, `homePct`, `awayPct`, `isPrimary`).
-    - `events`: الخط الزمني للأحداث (أهداف، بطاقات، تبديلات، VAR).
-    - `predictions`: تصويت الجماهير وتوقعات الفوز (`homePct`, `drawPct`, `awayPct`).
-    - `topPerformers`: نجوم المباراة، الملعب (`venue`)، والحكم (`referee`).
-  - `watchInfo`: بيانات القناة الناقلة للمباراة (`matchId`, `channelId`, `channelName`, `commentator`, `channels[]`) ليتمكن المستخدم من الضغط على زر **"مشاهدة البث المباشر"** مباشرة من داخل شاشة التشكيلة مثل الاستراحة تماماً.
+  - `data`: التشكيلة الرسمية (`homeTeam.lineup`, `awayTeam.lineup`)، الإحصائيات (`stats`)، الخط الزمني للأحداث (`events`)، توقعات الجماهير (`predictions`)، ونجوم المباراة والملعب والحكم (`topPerformers`, `venue`, `referee`).
+  - `watchInfo`: بيانات القناة الناقلة للمباراة (`matchId`, `gameId`, `channelId`, `channelName`, `commentator`, `channels[]`) مضمونة دائماً حتى للمباريات القادمة من 365Scores فقط.
 
 ### د) قنوات المباريات فقط وملخصات المباريات
 - **قنوات الجدول فقط (بدون قنوات عشوائية):** `GET /api/app/channels`
@@ -163,27 +166,25 @@ User-Agent: SamiPlusSportsApp/1.0
 
 ## 4. فتح بث المباراة مباشرة عند الضغط عليها (`POST /api/app/resolve-channel`)
 
-عندما يضغط المستخدم على أي مباراة في الجدول (أو على زر قناة داخل البطاقة أو داخل شاشة التشكيلة):
+يدعم السيرفر الآن **الربط الذكي التلقائي (Smart Auto-Resolution)** لأي مباراة — سواء من سيرفرك أو من 365Scores فقط أو في أيام أخرى:
 - **Endpoint:** `POST /api/app/resolve-channel`
-- **Body (JSON) — الطريقة الأسهل (بمعرف المباراة مباشرة):**
+- **Body (JSON):**
 ```json
 {
   "matchId": "match.id",
-  "optionIndex": 0,
-  "autoProbe": true
-}
-```
-- **أو بتمرير القناة المحددة من `match.channels` (عند وجود أكثر من قناة/معلق للمباراة):**
-```json
-{
-  "matchId": "match.id",
-  "channelId": "live_tv_beinsport1",
+  "gameId": 4123456,
+  "channelId": "match.channelId",
   "channelName": "beIN SPORTS 1 HD",
+  "team1": "ريال مدريد",
+  "team2": "برشلونة",
+  "tournament": "الدوري الإسباني",
   "url": "match.url",
   "optionIndex": 0,
   "autoProbe": true
 }
 ```
+*(يكفي إرسال `matchId` أو `gameId` أو `channelName` + `team1`/`team2` وسيتكفل السيرفر بالبحث الذكي في DramaLive و MASSTV وإرجاع البث تلقائياً).*
+
 - **الاستجابة:**
 ```json
 {
@@ -204,13 +205,76 @@ User-Agent: SamiPlusSportsApp/1.0
 
 ### طريقة التشغيل في المشغل:
 1. مرر `streamUrl` مباشرة إلى **ExoPlayer / Media3** (Android / Flutter `media_kit` / `video_player`) أو **AVPlayer** (iOS) أو **Hls.js** (Web).
-2. التوكن (`appToken`) مضاف تلقائياً داخل رابط `streamUrl` وداخل ملفات `.m3u8` والقطع `.ts`، لذا سيعمل البث مباشرة دون تعقيد.
-3. لتبديل الجودة أو السيرفر: اعرض قائمة `sources` للمستخدم، وعند اختيار مصدر آخر أرسل `optionIndex` الجديد إلى `/api/app/resolve-channel` أو شغّل `sources[i].url` مباشرة إذا كان متوفراً.
+2. التوكن (`appToken`) مضاف تلقائياً داخل رابط `streamUrl` وداخل ملفات `.m3u8` والقطع `.ts`.
+3. لتبديل الجودة أو السيرفر: اعرض قائمة `sources` للمستخدم، وعند اختيار مصدر آخر أرسل `optionIndex` الجديد إلى `/api/app/resolve-channel`.
 4. إذا رجع `streamUrl: null` وكان `iframeUrl` غير فارغ، افتح `iframeUrl` في `WebView` أو `<iframe>`.
 
 ---
 
-## 5. كود ربط جاهز للاستخدام في تطبيقك
+## 5. المسارات المكملة عبر السيرفر (الترتيب، الأخبار، الأندية، اللاعبين، التوقعات، التنبيهات)
+
+> تمرير بيانات 365Scores عبر سيرفرك يحمي التطبيق من الحظر ويضمن سرعة الاستجابة عبر الكاش.
+
+### أ) جدول الترتيب والبطولات (`GET /api/app/standings` و `GET /api/app/competitions`)
+- `GET /api/app/competitions` ← قائمة الدوريات والبطولات الرئيسية مع شعاراتها وأرقامها.
+- `GET /api/app/standings?competitionId=11` (أو `?tournament=الدوري الإسباني`).
+- يرجع `competitions`, `competitionName`, `competitionLogo`, `rows[]` (الترتيب، الفريق، الشعار، لعب، فاز، تعادل، خسر، الأهداف، النقاط، الفورمة، منطقة التأهل/الهبوط) و `groups[]`.
+
+### ب) الهدافين وصناع الأهداف وإحصائيات الدوري (`GET /api/app/top-scorers` و `GET /api/app/stats`)
+- `GET /api/app/top-scorers?competitionId=7` (أو `?tournament=الدوري الإنجليزي`).
+- يرجع مباشرة:
+  - `topScorers[]`: ترتيب الهدافين، اسم اللاعب، صورته، ناديه وشعاره، جنسيته، مركزه، وعدد الأهداف (`value`) وركلات الجزاء (`secondaryStat`).
+  - `topAssists[]`: ترتيب صانعي الأهداف.
+  - `topRated[]`: الأعلى تقييماً.
+  - `athleteTables[]`: جميع جداول إحصائيات اللاعبين (بطاقات، شباك نظيفة، تصديات، أهداف+صناعة...).
+  - `teamTables[]`: إحصائيات الأندية (أقوى هجوم، أقوى دفاع، استحواذ، ركنيات...).
+
+### ج) سوق الانتقالات والشائعات (`GET /api/app/transfers`)
+- `GET /api/app/transfers?competitionId=7&status=all&limit=40`
+- المعاملات الاختيارية:
+  - `competitionId` (تصفية حسب الدوري) أو `teamId` / `competitorId` (انتقالات نادٍ معين)
+  - `status`: `all` (الكل) أو `confirmed` (انتقالات تمت رسمياً) أو `rumors` (شائعات وتقارير)
+- يرجع كل صفقة متضمنة: بيانات اللاعب (`athlete`)، النادي السابق (`fromTeam`)، النادي الجديد (`toTeam`)، القيمة/النوع (`price`)، الحالة (`statusName`, `isOfficial`)، وتاريخ العقد.
+
+### د) البحث الشامل عن الأندية واللاعبين والبطولات (`GET /api/app/search`)
+- `GET /api/app/search?q=الهلال` ← يرجع `{ clubs[], players[], competitions[] }` مع الشعارات والصور وأرقام المعرفات الجاهزة لفتح ملف النادي أو اللاعب.
+
+### هـ) الأخبار الرياضية (`GET /api/app/news`)
+- `GET /api/app/news?limit=25` (يدعم فلترة اختيارية `?competitors=...` أو `?competitions=...`).
+
+### و) ملف النادي وملف اللاعب والمواجهات المباشرة
+- **ملف النادي الكامل:** `GET /api/app/team/:teamId` (أو `?teamId=...`) ← يرجع معلومات النادي وألوانه وملعبه، وترتيبه الحالي في الدوري (`standing`)، وتشكيلة اللاعبين كاملة (`squad`)، وأحدث انتقالات النادي (`transfers`)، والمباريات السابقة والقادمة (`recentMatches`, `upcomingMatches`).
+- **ملف اللاعب:** `GET /api/app/player/:athleteId` (أو `?athleteId=...`) ← الاسم، الصورة، المركز، النادي، الجنسية، العمر، الطول، وإحصائيات الموسم.
+- **سجل المواجهات المباشرة (H2H):** `GET /api/app/h2h?gameId=...` (أو `?team1=...&team2=...`) ← إحصائيات الفوز والتعادل والمواجهات السابقة.
+
+### د) مسابقة التوقعات ولوحة المتصدرين (محفوظة في قاعدة بيانات السيرفر)
+- **إرسال أو تعديل توقع (`POST /api/app/predictions` — يتطلب تسجيل دخول المستخدم):**
+  ```json
+  {
+    "gameId": 4123456,
+    "matchId": "match_123",
+    "homeTeam": "ريال مدريد",
+    "awayTeam": "برشلونة",
+    "homeLogo": "https://...",
+    "awayLogo": "https://...",
+    "tournament": "الدوري الإسباني",
+    "matchStartTime": "2026-11-26T20:00:00.000Z",
+    "predictedHomeScore": 2,
+    "predictedAwayScore": 1
+  }
+  ```
+  - السيرفر يغلق تعديل التوقع تلقائياً بعد بداية المباراة ويحسب النقاط تلقائياً عند نهايتها (`+10` نقاط للنتيجة المطابقة، `+3` نقاط لتوقع الفائز/التعادل الصحيح).
+- **توقعات المستخدم ونقاطه (`GET /api/app/predictions` — يتطلب تسجيل دخول المستخدم):** يرجع `{ points, rank, totalPredictions, correctPredictions, exactPredictions, predictions[] }`.
+- **لوحة المتصدرين (`GET /api/app/leaderboard?limit=30`):** يرجع `{ leaderboard[], myRank }`.
+
+### هـ) التنبيهات اللحظية للأهداف والمباريات + ربط إشعارات الدفع (Push)
+- **جلب آخر التنبيهات (`GET /api/app/notifications?since=<ISO_TIMESTAMP>`):** يرجع تنبيهات الأهداف (`goal`)، انطلاق المباراة (`kickoff`)، البطاقات الحمراء (`red_card`)، نهاية المباراة (`fulltime`)، وإعلانات الإدارة (`announcement`).
+- **البث الفوري للتنبيهات عبر SSE (`GET /api/app/notifications/stream`):** قناة Server-Sent Events ترسل `event: alert` فور تسجيل هدف أو حدوث تغيير مباشر.
+- **حفظ رمز الإشعارات (`POST /api/app/push-token` — يتطلب تسجيل دخول المستخدم):** `{ "token": "FCM_OR_DEVICE_TOKEN", "platform": "android" }`.
+
+---
+
+## 6. كود ربط جاهز للاستخدام في تطبيقك
 
 ### مثال TypeScript / JavaScript (React / React Native / Web)
 ```ts
@@ -269,22 +333,24 @@ export async function loginWithGoogleToken(idToken: string) {
   return data;
 }
 
-// 2) جلب جدول المباريات مع نتائج 365Scores وقنوات البث الخاصة بها
-export const fetchMatchesSchedule = () => apiRequest<any>('/api/app/matches');
+// 2) جلب جدول المباريات لأي تاريخ (YYYY-MM-DD) مع نتائج 365Scores وقنوات البث
+export const fetchMatchesSchedule = (date?: string) =>
+  apiRequest<any>(date ? `/api/app/matches?date=${encodeURIComponent(date)}` : '/api/app/matches');
 
 // 3) جلب التشكيلة والإحصائيات والأحداث لمباراة
-export const fetchMatchCenter = (match: { id: string; game365Id?: number | null; firstTeam?: string; secondTeam?: string }) => {
+export const fetchMatchCenter = (match: { id: string; gameId?: number | null; game365Id?: number | null; firstTeam?: string; secondTeam?: string }) => {
   const params = new URLSearchParams();
-  if (match.game365Id) params.set('gameId', String(match.game365Id));
+  const gid = match.gameId || match.game365Id;
+  if (gid) params.set('gameId', String(gid));
   if (match.id) params.set('matchId', match.id);
   if (match.firstTeam) params.set('team1', match.firstTeam);
   if (match.secondTeam) params.set('team2', match.secondTeam);
   return apiRequest<any>(`/api/app/match-center?${params.toString()}`);
 };
 
-// 4) فتح بث المباراة مباشرة عند الضغط عليها (أو اختيار قناة معينة منها)
+// 4) فتح بث أي مباراة مباشرة (يدعم أيضاً مباريات 365Scores وأيام أخرى تلقائياً)
 export const watchMatch = (
-  match: { id: string; channelId: string; channelName: string; url?: string },
+  match: { id: string; gameId?: number | null; game365Id?: number | null; firstTeam?: string; secondTeam?: string; tournament?: string; channelId?: string; channelName?: string; url?: string },
   selectedChannel?: { channelId: string; channelName: string; url?: string },
   optionIndex = 0
 ) =>
@@ -292,13 +358,39 @@ export const watchMatch = (
     method: 'POST',
     body: JSON.stringify({
       matchId: match.id,
-      channelId: selectedChannel?.channelId || match.channelId,
-      channelName: selectedChannel?.channelName || match.channelName,
+      gameId: match.gameId || match.game365Id || undefined,
+      team1: match.firstTeam,
+      team2: match.secondTeam,
+      tournament: match.tournament,
+      channelId: selectedChannel?.channelId || match.channelId || '',
+      channelName: selectedChannel?.channelName || match.channelName || '',
       url: selectedChannel?.url || match.url || '',
       optionIndex,
       autoProbe: true,
     }),
   });
+
+// 5) الترتيب، الأخبار، النادي، اللاعب، التوقعات، والتنبيهات
+export const fetchStandings = (competitionId: number) =>
+  apiRequest<any>(`/api/app/standings?competitionId=${competitionId}`);
+
+export const fetchNews = (limit = 25) => apiRequest<any>(`/api/app/news?limit=${limit}`);
+export const fetchTeamProfile = (teamId: number) => apiRequest<any>(`/api/app/team/${teamId}`);
+export const fetchPlayerProfile = (athleteId: number) => apiRequest<any>(`/api/app/player/${athleteId}`);
+export const fetchH2H = (gameId: number) => apiRequest<any>(`/api/app/h2h?gameId=${gameId}`);
+export const submitPrediction = (payload: {
+  gameId: number;
+  matchId?: string;
+  homeTeam: string;
+  awayTeam: string;
+  predictedHomeScore: number;
+  predictedAwayScore: number;
+  matchStartTime?: string;
+}) => apiRequest<any>('/api/app/predictions', { method: 'POST', body: JSON.stringify(payload) });
+export const fetchMyPredictions = () => apiRequest<any>('/api/app/predictions');
+export const fetchLeaderboard = () => apiRequest<any>('/api/app/leaderboard');
+export const fetchNotifications = (since?: string) =>
+  apiRequest<any>(since ? `/api/app/notifications?since=${encodeURIComponent(since)}` : '/api/app/notifications');
 ```
 
 ### مثال Flutter (Dart)
@@ -373,20 +465,23 @@ class SportsServerApi {
     return data;
   }
 
-  Future<Map<String, dynamic>> getMatchesSchedule() async {
-    final res = await http.get(Uri.parse('$baseUrl/api/app/matches'), headers: _headers);
+  Future<Map<String, dynamic>> getMatchesSchedule({String? date}) async {
+    final uri = Uri.parse('$baseUrl/api/app/matches').replace(
+      queryParameters: date != null && date.isNotEmpty ? {'date': date} : null,
+    );
+    final res = await http.get(uri, headers: _headers);
     return jsonDecode(res.body);
   }
 
   Future<Map<String, dynamic>> getMatchCenter({
     required String matchId,
-    int? game365Id,
+    int? gameId,
     String team1 = '',
     String team2 = '',
   }) async {
     final uri = Uri.parse('$baseUrl/api/app/match-center').replace(queryParameters: {
       'matchId': matchId,
-      if (game365Id != null) 'gameId': game365Id.toString(),
+      if (gameId != null) 'gameId': gameId.toString(),
       if (team1.isNotEmpty) 'team1': team1,
       if (team2.isNotEmpty) 'team2': team2,
     });
@@ -396,6 +491,10 @@ class SportsServerApi {
 
   Future<Map<String, dynamic>> watchMatch({
     required String matchId,
+    int? gameId,
+    String team1 = '',
+    String team2 = '',
+    String tournament = '',
     String channelId = '',
     String channelName = '',
     String url = '',
@@ -406,6 +505,10 @@ class SportsServerApi {
       headers: _headers,
       body: jsonEncode({
         'matchId': matchId,
+        if (gameId != null) 'gameId': gameId,
+        if (team1.isNotEmpty) 'team1': team1,
+        if (team2.isNotEmpty) 'team2': team2,
+        if (tournament.isNotEmpty) 'tournament': tournament,
         'channelId': channelId,
         'channelName': channelName,
         'url': url,
@@ -415,6 +518,45 @@ class SportsServerApi {
     );
     return jsonDecode(res.body);
   }
+
+  Future<Map<String, dynamic>> getStandings(int competitionId) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/api/app/standings?competitionId=$competitionId'),
+      headers: _headers,
+    );
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> getNews({int limit = 25}) async {
+    final res = await http.get(Uri.parse('$baseUrl/api/app/news?limit=$limit'), headers: _headers);
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> submitPrediction({
+    required int gameId,
+    String matchId = '',
+    required String homeTeam,
+    required String awayTeam,
+    required int predictedHomeScore,
+    required int predictedAwayScore,
+    String matchStartTime = '',
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/app/predictions'),
+      headers: _headers,
+      body: jsonEncode({
+        'gameId': gameId,
+        'matchId': matchId,
+        'homeTeam': homeTeam,
+        'awayTeam': awayTeam,
+        'predictedHomeScore': predictedHomeScore,
+        'predictedAwayScore': predictedAwayScore,
+        'matchStartTime': matchStartTime,
+      }),
+    );
+    return jsonDecode(res.body);
+  }
 }
 ```
+
 

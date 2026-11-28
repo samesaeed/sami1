@@ -33,10 +33,12 @@
       "phone": "775588755",
       "planName": "باقة سنوية مفتوحة",
       "createdAt": "2026-10-23T16:49:12.570Z",
-      "expiresAt": "2027-10-23T16:49:12.570Z",
+      "expiresAt": "2027-10-23T16:49:00.000Z",
       "maxDevices": 500,
       "activeDevices": [
-        "__CFG:UNLOCKED__"
+        "__CFG:UNLOCKED__",
+        "__CFG:WA:775588755",
+        "__CFG:FREE_MATCHES:FALSE__"
       ],
       "status": "active",
       "notes": ""
@@ -46,12 +48,13 @@
       "code": "S",
       "clientName": "الصقر",
       "phone": "",
-      "planName": "تجريبي 24 ساعة",
+      "planName": "باقة تجريبية",
       "createdAt": "2026-11-06T18:29:26.663Z",
-      "expiresAt": "2026-11-07T18:29:26.663Z",
-      "maxDevices": 5,
+      "expiresAt": "2026-11-28T19:38:00.000Z",
+      "maxDevices": 1000,
       "activeDevices": [
-        "__CFG:UNLOCKED__"
+        "__CFG:UNLOCKED__",
+        "__CFG:FREE_MATCHES:FALSE__"
       ],
       "status": "active",
       "notes": ""
@@ -61,12 +64,15 @@
       "code": "NET-S-135",
       "clientName": "سلطان نت",
       "phone": "738350593",
-      "planName": "باقة أسبوعية",
+      "planName": "باقة تجريبية",
       "createdAt": "2026-11-06T19:11:53.430Z",
-      "expiresAt": "2026-11-13T19:11:53.430Z",
+      "expiresAt": "2026-11-13T19:11:00.000Z",
       "maxDevices": 5,
       "activeDevices": [
-        "__CFG:UNLOCKED__"
+        "__CFG:UNLOCKED__",
+        "__CFG:ANN:%D8%B3%D8%A7%D9%85%D9%8A%20%D8%A8%D9%84%D8%B3%20%E2%80%A2%20%D8%A7%D9%84%D8%A8%D8%AB%20%D8%A7%D9%84%D9%85%D8%A8%D8%A7%D8%B4%D8%B1%20%D9%88%D8%A7%D9%84%D8%AA%D8%B1%D9%81%D9%8A%D9%87%20%D8%A7%D9%84%D9%81%D8%A7%D8%AE%D8%B1",
+        "__CFG:WA:738350593",
+        "__CFG:FREE_MATCHES:FALSE__"
       ],
       "status": "active",
       "notes": ""
@@ -78,11 +84,27 @@
       "phone": "",
       "planName": "تجريبي 24 ساعة",
       "createdAt": "2026-11-07T06:22:35.981Z",
-      "expiresAt": "2026-11-08T06:22:35.981Z",
+      "expiresAt": "2026-12-08T19:12:38.052Z",
       "maxDevices": 500,
       "activeDevices": [
         "__CFG:UNLOCKED__",
-        "__CFG:BOUND_HOST:www.1.com"
+        "__CFG:FREE_MATCHES:FALSE__"
+      ],
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sub_1794080620652_djd3",
+      "code": "NET-3596",
+      "clientName": "بشار",
+      "phone": "",
+      "planName": "باقة شهرية",
+      "createdAt": "2026-11-07T19:43:40.652Z",
+      "expiresAt": "2026-12-07T19:43:40.652Z",
+      "maxDevices": 500,
+      "activeDevices": [
+        "__CFG:UNLOCKED__",
+        "__CFG:FREE_MATCHES:FALSE__"
       ],
       "status": "active",
       "notes": ""
@@ -115,7 +137,6 @@
       "maxDevices": 500,
       "activeDevices": [
         "__CFG:UNLOCKED__",
-        "__CFG:BOUND_HOST:www.whatsapp.com",
         "__CFG:WA:734440107",
         "__CFG:FREE_MATCHES:FALSE__"
       ],
@@ -132,7 +153,8 @@
       "expiresAt": "2027-10-23T07:12:00.248Z",
       "maxDevices": 50,
       "activeDevices": [
-        "__CFG:UNLOCKED__"
+        "__CFG:UNLOCKED__",
+        "__CFG:FREE_MATCHES:FALSE__"
       ],
       "status": "active",
       "notes": "كود افتراضي جاهز للتجربة والربط مع المشروع الثاني"
@@ -151,6 +173,88 @@
       "isCustom": false,
       "proxyMode": "auto",
       "updatedAt": "2026-11-06T18:50:58.895Z"
+    },
+    "SYS_SERVER_CONFIG": {
+      "itemId": "SYS_SERVER_CONFIG",
+      "itemType": "topic",
+      "originalName": "إعدادات التحكم بالسيرفرات والأقسام",
+      "customName": "إعدادات التحكم بالسيرفرات والأقسام",
+      "hidden": false,
+      "pinned": false,
+      "isCustom": false,
+      "proxyMode": "auto",
+      "serverConfig": {
+        "xtreamPassword": "2455505014736765",
+        "xtreamUsername": "2455505014736765",
+        "defaultPlayMode": "auto",
+        "enableDramaLive": true,
+        "enableMasstv": true,
+        "matchSource": "smart_hybrid",
+        "enable365Scores": false,
+        "matchesRefreshInterval": 30,
+        "pinnedFeaturedMatch": "",
+        "topLeaguesOnly": false,
+        "hiddenMainSections": [],
+        "primarySource": "masstv_first",
+        "autoLinkChannels": true,
+        "xtreamHost": "http://a1.24tv.tn"
+      },
+      "updatedAt": "2026-11-11T08:50:29.014Z"
+    },
+    "live_tv_beinsport4": {
+      "itemId": "live_tv_beinsport4",
+      "itemType": "channel",
+      "originalName": "Bein S. 4",
+      "customName": "Bein S. 4",
+      "customImage": "https://images.weserv.nl/?url=http%3A%2F%2Flogo.twoapistack.work%2Fimg%2Fchannels%2Flive_tv_beinsport4.png&w=200&output=webp",
+      "hidden": false,
+      "pinned": false,
+      "customStreamUrl": "1",
+      "customTopicId": "hot_now",
+      "isCustom": false,
+      "proxyMode": "auto",
+      "updatedAt": "2026-11-11T06:08:18.590Z"
+    },
+    "live_tv_marrocow1": {
+      "itemId": "live_tv_marrocow1",
+      "itemType": "channel",
+      "originalName": "Al Aoula | قناة الأولى",
+      "customName": "Al Aoula | قناة الأولى",
+      "customImage": "https://images.weserv.nl/?url=http%3A%2F%2Flogo.twoapistack.work%2Fimg%2Fchannels%2Flive_tv_marrocow1.png%3Fv%3D1790516602&w=200&output=webp",
+      "hidden": false,
+      "pinned": false,
+      "customStreamUrl": "1",
+      "customTopicId": "hot_now",
+      "isCustom": false,
+      "proxyMode": "auto",
+      "updatedAt": "2026-11-11T06:08:42.092Z"
+    },
+    "live_tv_morrowcowsport": {
+      "itemId": "live_tv_morrowcowsport",
+      "itemType": "channel",
+      "originalName": "Arryadia 3 | الرياضية المغربية 3",
+      "customName": "Arryadia 3 | الرياضية المغربية 3",
+      "customImage": "https://images.weserv.nl/?url=http%3A%2F%2Flogo.twoapistack.work%2Fimg%2Fchannels%2Flive_tv_morrowcowsport.png%3Fv%3D1791129342&w=200&output=webp",
+      "hidden": false,
+      "pinned": false,
+      "customStreamUrl": "1",
+      "customTopicId": "hot_now",
+      "isCustom": false,
+      "proxyMode": "auto",
+      "updatedAt": "2026-11-11T06:08:14.161Z"
+    },
+    "mtv_movie_367800_mkv": {
+      "itemId": "mtv_movie_367800_mkv",
+      "itemType": "vod",
+      "originalName": "A Ghost at Gilmore House (2027)",
+      "customName": "A Ghost at Gilmore House (2027)",
+      "customImage": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/d4r98JUrwpIbzRIWf7kXmAvY1Bq.jpg",
+      "hidden": false,
+      "pinned": false,
+      "customTopicId": "hot_now",
+      "isCustom": false,
+      "proxyMode": "auto",
+      "updatedAt": "2026-11-07T15:43:42.795Z"
     }
   }
 }

@@ -565,6 +565,192 @@ function teamSimilarity(a: string, b: string): boolean {
   return false;
 }
 
+export interface LiveGoalAlert365 {
+  id: string;
+  type: "goal" | "kickoff" | "fulltime" | "red_card";
+  gameId: number;
+  title: string;
+  body: string;
+  tournament: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number;
+  awayScore: number;
+  homeLogo: string;
+  awayLogo: string;
+  minute: string;
+  createdAt: string;
+}
+
+const liveScoreSnapshotMap = new Map<
+  number,
+  { statusGroup: number; homeScore: number; awayScore: number; homeRed: number; awayRed: number }
+>();
+const recentGoalAlerts: LiveGoalAlert365[] = [];
+const goalAlertListeners = new Set<(alert: LiveGoalAlert365) => void>();
+
+export function subscribeGoalAlerts(listener: (alert: LiveGoalAlert365) => void): () => void {
+  goalAlertListeners.add(listener);
+  return () => {
+    goalAlertListeners.delete(listener);
+  };
+}
+
+export function getRecentGoalAlerts(sinceIso?: string): LiveGoalAlert365[] {
+  if (!sinceIso) return [...recentGoalAlerts];
+  const sinceMs = new Date(sinceIso).getTime();
+  if (Number.isNaN(sinceMs)) return [...recentGoalAlerts];
+  return recentGoalAlerts.filter((a) => new Date(a.createdAt).getTime() > sinceMs);
+}
+
+function pushGoalAlert(alert: LiveGoalAlert365) {
+  recentGoalAlerts.unshift(alert);
+  if (recentGoalAlerts.length > 60) {
+    recentGoalAlerts.length = 60;
+  }
+  for (const listener of goalAlertListeners) {
+    try {
+      listener(alert);
+    } catch {}
+  }
+}
+
+function processLiveAlertsDiff(games: any[]) {
+  const isFirstSeed = liveScoreSnapshotMap.size === 0;
+  for (const g of games) {
+    const gameId = Number(g?.id || 0);
+    if (!gameId) continue;
+    const statusGroup = Number(g.statusGroup || 0);
+    const homeName = String(g.homeCompetitor?.name || "الفريق الأول");
+    const awayName = String(g.awayCompetitor?.name || "الفريق الثاني");
+    const homeScore =
+      typeof g.homeCompetitor?.score === "number" && g.homeCompetitor.score >= 0
+        ? g.homeCompetitor.score
+        : 0;
+    const awayScore =
+      typeof g.awayCompetitor?.score === "number" && g.awayCompetitor.score >= 0
+        ? g.awayCompetitor.score
+        : 0;
+    const homeRed = Number(g.homeCompetitor?.redCards || 0);
+    const awayRed = Number(g.awayCompetitor?.redCards || 0);
+    const homeLogo = getCompetitorLogo(Number(g.homeCompetitor?.id || 0));
+    const awayLogo = getCompetitorLogo(Number(g.awayCompetitor?.id || 0));
+    const tournament = String(g.competitionDisplayName || "مباريات اليوم");
+    const minute = String(g.gameTimeDisplay || g.statusText || "");
+
+    const prev = liveScoreSnapshotMap.get(gameId);
+    if (!isFirstSeed && prev) {
+      const nowIso = new Date().toISOString();
+      if (statusGroup === 3 && prev.statusGroup !== 3) {
+        pushGoalAlert({
+          id: `kick_${gameId}_${Date.now()}`,
+          type: "kickoff",
+          gameId,
+          title: `انطلاق المباراة: ${homeName} × ${awayName}`,
+          body: `${tournament} — بدأت المباراة الآن`,
+          tournament,
+          homeTeam: homeName,
+          awayTeam: awayName,
+          homeScore,
+          awayScore,
+          homeLogo,
+          awayLogo,
+          minute: minute || "1'",
+          createdAt: nowIso,
+        });
+      } else if ((statusGroup === 3 || statusGroup === 4) && (homeScore > prev.homeScore || awayScore > prev.awayScore)) {
+        const scorerTeam = homeScore > prev.homeScore ? homeName : awayName;
+        pushGoalAlert({
+          id: `goal_${gameId}_${homeScore}_${awayScore}_${Date.now()}`,
+          type: "goal",
+          gameId,
+          title: `⚽ هدف لصالح ${scorerTeam}!`,
+          body: `${homeName} ${homeScore} - ${awayScore} ${awayName} (${minute || "مباشر"})`,
+          tournament,
+          homeTeam: homeName,
+          awayTeam: awayName,
+          homeScore,
+          awayScore,
+          homeLogo,
+          awayLogo,
+          minute: minute || "مباشر",
+          createdAt: nowIso,
+        });
+      } else if (homeRed > prev.homeRed || awayRed > prev.awayRed) {
+        const cardTeam = homeRed > prev.homeRed ? homeName : awayName;
+        pushGoalAlert({
+          id: `red_${gameId}_${homeRed}_${awayRed}_${Date.now()}`,
+          type: "red_card",
+          gameId,
+          title: `🟥 بطاقة حمراء على ${cardTeam}`,
+          body: `${homeName} ${homeScore} - ${awayScore} ${awayName}`,
+          tournament,
+          homeTeam: homeName,
+          awayTeam: awayName,
+          homeScore,
+          awayScore,
+          homeLogo,
+          awayLogo,
+          minute: minute || "مباشر",
+          createdAt: nowIso,
+        });
+      } else if (statusGroup === 4 && prev.statusGroup === 3) {
+        pushGoalAlert({
+          id: `ft_${gameId}_${Date.now()}`,
+          type: "fulltime",
+          gameId,
+          title: `🏁 نهاية المباراة: ${homeName} ${homeScore} - ${awayScore} ${awayName}`,
+          body: tournament,
+          tournament,
+          homeTeam: homeName,
+          awayTeam: awayName,
+          homeScore,
+          awayScore,
+          homeLogo,
+          awayLogo,
+          minute: "انتهت",
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    liveScoreSnapshotMap.set(gameId, {
+      statusGroup,
+      homeScore,
+      awayScore,
+      homeRed,
+      awayRed,
+    });
+  }
+}
+
+const dateScoresCache = new Map<string, { ts: number; games: any[] }>();
+
+export function parseDateTo365Params(rawDate?: string): {
+  yyyymmdd: string;
+  ddmmyyyy: string;
+  isToday: boolean;
+} {
+  const today = getRiyadhDateStrings(new Date());
+  const clean = String(rawDate || "").trim();
+  if (!clean) {
+    return { ...today, isToday: true };
+  }
+  const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const yyyymmdd = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+    const ddmmyyyy = `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    return { yyyymmdd, ddmmyyyy, isToday: yyyymmdd === today.yyyymmdd };
+  }
+  const slashMatch = clean.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (slashMatch) {
+    const yyyymmdd = `${slashMatch[3]}-${slashMatch[2]}-${slashMatch[1]}`;
+    const ddmmyyyy = `${slashMatch[1]}/${slashMatch[2]}/${slashMatch[3]}`;
+    return { yyyymmdd, ddmmyyyy, isToday: yyyymmdd === today.yyyymmdd };
+  }
+  return { ...today, isToday: true };
+}
+
 export async function fetchAllScoresToday(): Promise<any[]> {
   const now = Date.now();
   const today = getRiyadhDateStrings(new Date(now));
@@ -609,12 +795,62 @@ export async function fetchAllScoresToday(): Promise<any[]> {
       return true;
     });
 
+    processLiveAlertsDiff(filteredGames);
     cachedAllScores = filteredGames;
     cachedAllScoresTimestamp = now;
     cachedAllScoresDateKey = today.yyyymmdd;
+    dateScoresCache.set(today.yyyymmdd, { ts: now, games: filteredGames });
     return filteredGames;
   } catch (err) {
     return cachedAllScores;
+  }
+}
+
+export async function fetchScoresByDate365(rawDate?: string): Promise<any[]> {
+  const parsed = parseDateTo365Params(rawDate);
+  if (parsed.isToday) {
+    return fetchAllScoresToday();
+  }
+
+  const now = Date.now();
+  const cached = dateScoresCache.get(parsed.yyyymmdd);
+  if (cached && now - cached.ts < 60_000) {
+    return cached.games;
+  }
+
+  try {
+    const res = await fetch365Get(`${BASE_365_URL}/games/allscores/`, {
+      params: {
+        ...DEFAULT_PARAMS,
+        sports: 1,
+        startDate: parsed.ddmmyyyy,
+        endDate: parsed.ddmmyyyy,
+      },
+      headers: HEADERS_365,
+      timeout: 9000,
+    });
+    const rawGames = Array.isArray(res.data?.games) ? res.data.games : [];
+    const filteredGames = rawGames.filter((g: any) => {
+      const compName = String(g.competitionDisplayName || "");
+      const hName = String(g.homeCompetitor?.name || "");
+      const aName = String(g.awayCompetitor?.name || "");
+      if (isYouthOrWomenText(compName) || isYouthOrWomenText(hName) || isYouthOrWomenText(aName)) {
+        return false;
+      }
+      if (g.startTime) {
+        const gameDay = getRiyadhDateStrings(new Date(g.startTime)).yyyymmdd;
+        return gameDay === parsed.yyyymmdd;
+      }
+      return true;
+    });
+
+    if (dateScoresCache.size > 30) {
+      dateScoresCache.clear();
+    }
+    dateScoresCache.set(parsed.yyyymmdd, { ts: now, games: filteredGames });
+    return filteredGames;
+  } catch {
+    return cached?.games || [];
   }
 }
 
@@ -1448,7 +1684,7 @@ function cleanRawMatchTime(rawTime: any): string {
   return str || "اليوم";
 }
 
-function resolveSmartChannelForGame365(g: any, index: number = 0): {
+export function resolveSmartChannelForGame365(g: any, index: number = 0): {
   channelId: string;
   channelName: string;
 } {
@@ -1600,12 +1836,89 @@ function normalizeMatchChannelsList(
   };
 }
 
-export async function buildTodayMatchesFrom365(): Promise<any[]> {
-  const todayGames = await fetchAllScoresToday();
-  if (!todayGames.length) return [];
+export function format365GameToMatchItem(g: any, idx: number = 0, nowMs: number = Date.now()) {
+  const statusGroup = Number(g.statusGroup || 0);
+  const isLive = statusGroup === 3;
+  const isFinished = statusGroup === 4;
+  const homeComp = g.homeCompetitor || {};
+  const awayComp = g.awayCompetitor || {};
+  const hScore =
+    (isLive || isFinished) && typeof homeComp.score === "number" && homeComp.score >= 0
+      ? String(homeComp.score)
+      : "-";
+  const aScore =
+    (isLive || isFinished) && typeof awayComp.score === "number" && awayComp.score >= 0
+      ? String(awayComp.score)
+      : "-";
 
-  // Sort by live first, then competition importance, then startTime
-  const sorted = [...todayGames].sort((a: any, b: any) => {
+  const chInfo = resolveSmartChannelForGame365(g, idx);
+  const tvChannels365: string[] = Array.isArray(g.tvNetworks)
+    ? g.tvNetworks.map((t: any) => String(t?.name || "").trim()).filter(Boolean)
+    : [];
+  const formattedTime = formatRiyadhTime12h(g.startTime) || "اليوم";
+  const statusText = isLive
+    ? g.statusText || "مباشر"
+    : isFinished
+    ? g.statusText || "انتهت"
+    : "لم تبدأ";
+
+  const homeLogo = homeComp.id ? getCompetitorLogo(Number(homeComp.id)) : "";
+  const awayLogo = awayComp.id ? getCompetitorLogo(Number(awayComp.id)) : "";
+  const compId = Number(g.competitionId || 0);
+  const tournamentName = g.competitionDisplayName || "مباريات اليوم";
+  const competitionLogo = resolveCompetitionLogo(compId, tournamentName);
+  const startMs = g.startTime ? new Date(g.startTime).getTime() : 0;
+  const isNearKickoff = startMs > 0 && startMs - nowMs <= 75 * 60 * 1000;
+  const hasConfirmedLineups = Boolean(g.hasLineups) && (isLive || isFinished || isNearKickoff);
+  const numericGameId = Number(g.id);
+
+  return {
+    id: `g365_${numericGameId}`,
+    gameId: numericGameId,
+    game365Id: numericGameId,
+    competitionId: compId,
+    competitionLogo,
+    title: `${homeComp.name || "الفريق الأول"} × ${awayComp.name || "الفريق الثاني"}`,
+    tournament: tournamentName,
+    time: formattedTime,
+    startTimeIso: g.startTime || "",
+    channelId: chInfo.channelId,
+    channelName: chInfo.channelName,
+    commentator: "",
+    tvChannels365,
+    channels: [
+      {
+        channelId: chInfo.channelId,
+        channelName: chInfo.channelName,
+        commentator: "",
+        url: "",
+      },
+    ],
+    url: "",
+    firstTeam: homeComp.name || "الفريق 1",
+    firstTeamImage: homeLogo,
+    firstTeamScore: hScore,
+    secondTeam: awayComp.name || "الفريق 2",
+    secondTeamImage: awayLogo,
+    secondTeamScore: aScore,
+    hasLineups365: hasConfirmedLineups,
+    hasStats365: Boolean(g.hasStats),
+    status365Text: statusText,
+    gameTimeDisplay365: isLive ? g.gameTimeDisplay || g.statusText || "مباشر" : "",
+    isLive365: isLive,
+    isFinished365: isFinished,
+    score365Home: hScore !== "-" ? hScore : null,
+    score365Away: aScore !== "-" ? aScore : null,
+    logo365Home: homeLogo,
+    logo365Away: awayLogo,
+  };
+}
+
+export async function buildMatchesForDateFrom365(rawDate?: string, limit: number = 80): Promise<any[]> {
+  const games = await fetchScoresByDate365(rawDate);
+  if (!games.length) return [];
+
+  const sorted = [...games].sort((a: any, b: any) => {
     const aLive = Number(a.statusGroup) === 3 ? 0 : Number(a.statusGroup) === 2 ? 1 : 2;
     const bLive = Number(b.statusGroup) === 3 ? 0 : Number(b.statusGroup) === 2 ? 1 : 2;
     if (aLive !== bLive) return aLive - bLive;
@@ -1620,82 +1933,11 @@ export async function buildTodayMatchesFrom365(): Promise<any[]> {
   });
 
   const nowMs = Date.now();
+  return sorted.slice(0, limit).map((g, idx) => format365GameToMatchItem(g, idx, nowMs));
+}
 
-  return sorted.slice(0, 45).map((g: any, idx: number) => {
-    const statusGroup = Number(g.statusGroup || 0);
-    const isLive = statusGroup === 3;
-    const isFinished = statusGroup === 4;
-    const homeComp = g.homeCompetitor || {};
-    const awayComp = g.awayCompetitor || {};
-    const hScore =
-      (isLive || isFinished) && typeof homeComp.score === "number" && homeComp.score >= 0
-        ? String(homeComp.score)
-        : "-";
-    const aScore =
-      (isLive || isFinished) && typeof awayComp.score === "number" && awayComp.score >= 0
-        ? String(awayComp.score)
-        : "-";
-
-    const chInfo = resolveSmartChannelForGame365(g, idx);
-    const tvChannels365: string[] = Array.isArray(g.tvNetworks)
-      ? g.tvNetworks.map((t: any) => String(t?.name || "").trim()).filter(Boolean)
-      : [];
-    const formattedTime = formatRiyadhTime12h(g.startTime) || "اليوم";
-    const statusText = isLive
-      ? g.statusText || "مباشر"
-      : isFinished
-      ? g.statusText || "انتهت"
-      : "لم تبدأ";
-
-    const homeLogo = homeComp.id ? getCompetitorLogo(Number(homeComp.id)) : "";
-    const awayLogo = awayComp.id ? getCompetitorLogo(Number(awayComp.id)) : "";
-    const compId = Number(g.competitionId || 0);
-    const tournamentName = g.competitionDisplayName || "مباريات اليوم";
-    const competitionLogo = resolveCompetitionLogo(compId, tournamentName);
-    const startMs = g.startTime ? new Date(g.startTime).getTime() : 0;
-    const isNearKickoff = startMs > 0 && startMs - nowMs <= 75 * 60 * 1000;
-    const hasConfirmedLineups = Boolean(g.hasLineups) && (isLive || isFinished || isNearKickoff);
-
-    return {
-      id: `g365_${g.id}`,
-      game365Id: Number(g.id),
-      competitionId: compId,
-      competitionLogo,
-      title: `${homeComp.name || "الفريق الأول"} × ${awayComp.name || "الفريق الثاني"}`,
-      tournament: tournamentName,
-      time: formattedTime,
-      startTimeIso: g.startTime || "",
-      channelId: chInfo.channelId,
-      channelName: chInfo.channelName,
-      commentator: "",
-      tvChannels365,
-      channels: [
-        {
-          channelId: chInfo.channelId,
-          channelName: chInfo.channelName,
-          commentator: "",
-          url: "",
-        },
-      ],
-      url: "",
-      firstTeam: homeComp.name || "الفريق 1",
-      firstTeamImage: homeLogo,
-      firstTeamScore: hScore,
-      secondTeam: awayComp.name || "الفريق 2",
-      secondTeamImage: awayLogo,
-      secondTeamScore: aScore,
-      hasLineups365: hasConfirmedLineups,
-      hasStats365: Boolean(g.hasStats),
-      status365Text: statusText,
-      gameTimeDisplay365: isLive ? g.gameTimeDisplay || g.statusText || "مباشر" : "",
-      isLive365: isLive,
-      isFinished365: isFinished,
-      score365Home: hScore !== "-" ? hScore : null,
-      score365Away: aScore !== "-" ? aScore : null,
-      logo365Home: homeLogo,
-      logo365Away: awayLogo,
-    };
-  });
+export async function buildTodayMatchesFrom365(): Promise<any[]> {
+  return buildMatchesForDateFrom365(undefined, 45);
 }
 
 export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any[]> {
@@ -1803,6 +2045,7 @@ export async function enrichDramaLiveMatchesWith365(matches: any[]): Promise<any
 
       return {
         ...sanitizedBase,
+        gameId: Number(matchedGame.id),
         game365Id: Number(matchedGame.id),
         competitionId: compId,
         competitionLogo,
@@ -1889,4 +2132,679 @@ export async function getFormattedTodayScores365() {
     };
   });
 }
+
+export const POPULAR_COMPETITIONS_365 = [
+  { id: 7, name: "الدوري الإنجليزي الممتاز", logo: getCompetitionLogo(7) },
+  { id: 11, name: "الدوري الإسباني", logo: getCompetitionLogo(11) },
+  { id: 572, name: "دوري أبطال أوروبا", logo: getCompetitionLogo(572) },
+  { id: 649, name: "دوري روشن السعودي", logo: getCompetitionLogo(649) },
+  { id: 17, name: "الدوري الإيطالي", logo: getCompetitionLogo(17) },
+  { id: 25, name: "الدوري الألماني", logo: getCompetitionLogo(25) },
+  { id: 35, name: "الدوري الفرنسي", logo: getCompetitionLogo(35) },
+  { id: 623, name: "دوري أبطال آسيا للنخبة", logo: getCompetitionLogo(623) },
+  { id: 552, name: "الدوري المصري الممتاز", logo: getCompetitionLogo(552) },
+  { id: 570, name: "دوري أبطال أفريقيا", logo: getCompetitionLogo(570) },
+];
+
+export function resolveCompetitionIdByName(tournamentName: string): number {
+  const t = String(tournamentName || "")
+    .toLowerCase()
+    .replace(/أ|إ|آ/g, "ا")
+    .replace(/ة/g, "ه");
+  if (!t) return 7;
+  if (t.includes("ابطال اوروبا") || t.includes("champions league")) return 572;
+  if (t.includes("الدوري الاوروبي") || t.includes("europa")) return 573;
+  if (t.includes("انجليزي") || t.includes("premier")) return 7;
+  if (t.includes("اسباني") || t.includes("laliga")) return 11;
+  if (t.includes("ايطالي") || t.includes("serie")) return 17;
+  if (t.includes("الماني") || t.includes("bundesliga")) return 25;
+  if (t.includes("فرنسي") || t.includes("ligue")) return 35;
+  if (t.includes("سعودي") || t.includes("روشن")) return 649;
+  if (t.includes("مصري")) return 552;
+  if (t.includes("ابطال اسيا")) return 623;
+  if (t.includes("ابطال افريقيا")) return 570;
+  if (t.includes("قطري")) return 634;
+  if (t.includes("اماراتي")) return 639;
+  if (t.includes("مغربي")) return 557;
+  return 7;
+}
+
+const standingsCache = new Map<number, { ts: number; data: any }>();
+export async function fetchStandings365(competitionId: number) {
+  const compId = Number(competitionId) || 7;
+  const now = Date.now();
+  const cached = standingsCache.get(compId);
+  if (cached && now - cached.ts < 5 * 60_000) {
+    return cached.data;
+  }
+
+  const res = await fetch365Get(`${BASE_365_URL}/standings/`, {
+    params: { ...DEFAULT_PARAMS, competitions: compId },
+    headers: HEADERS_365,
+    timeout: 8000,
+  });
+
+  const standingsList = Array.isArray(res.data?.standings) ? res.data.standings : [];
+  const compMeta = Array.isArray(res.data?.competitions)
+    ? res.data.competitions.find((c: any) => Number(c.id) === compId) || res.data.competitions[0]
+    : null;
+
+  const groups = standingsList.map((st: any) => {
+    const rawRows = Array.isArray(st.rows) ? st.rows : [];
+    const rows = rawRows.map((r: any) => {
+      const teamId = Number(r.competitor?.id || 0);
+      const gf = Number(r.for ?? r.goalsFor ?? 0);
+      const ga = Number(r.against ?? r.goalsAgainst ?? 0);
+      return {
+        rank: Number(r.position || r.num || 0),
+        teamId,
+        teamName: String(r.competitor?.name || ""),
+        teamLogo: getCompetitorLogo(teamId),
+        played: Number(r.gamePlayed ?? r.played ?? 0),
+        won: Number(r.gamesWon ?? r.won ?? 0),
+        drawn: Number(r.gamesEven ?? r.drawn ?? 0),
+        lost: Number(r.gamesLost ?? r.lost ?? 0),
+        goalsFor: gf,
+        goalsAgainst: ga,
+        goalDiff: Number(r.ratio ?? gf - ga),
+        points: Number(r.points ?? 0),
+        form: Array.isArray(r.recentForm) ? r.recentForm : [],
+        destinationColor: String(r.destination?.color || ""),
+        destinationName: String(r.destination?.name || ""),
+      };
+    });
+    return {
+      groupName: String(st.displayName || st.name || compMeta?.name || "الترتيب العام"),
+      rows,
+    };
+  });
+
+  const payload = {
+    competitionId: compId,
+    competitionName: String(compMeta?.name || POPULAR_COMPETITIONS_365.find((c) => c.id === compId)?.name || ""),
+    competitionLogo: getCompetitionLogo(compId),
+    competitions: POPULAR_COMPETITIONS_365,
+    groups,
+    rows: groups[0]?.rows || [],
+  };
+
+  standingsCache.set(compId, { ts: now, data: payload });
+  return payload;
+}
+
+const newsCache = new Map<string, { ts: number; articles: any[] }>();
+export async function fetchSportsNews365(params: {
+  competitors?: string;
+  competitions?: string;
+  limit?: number;
+} = {}) {
+  const key = `${params.competitors || ""}:${params.competitions || ""}:${params.limit || 25}`;
+  const now = Date.now();
+  const cached = newsCache.get(key);
+  if (cached && now - cached.ts < 5 * 60_000) {
+    return cached.articles;
+  }
+
+  const queryParams: Record<string, any> = {
+    ...DEFAULT_PARAMS,
+    sports: 1,
+  };
+  if (params.competitors) queryParams.competitors = params.competitors;
+  if (params.competitions) queryParams.competitions = params.competitions;
+
+  const res = await fetch365Get(`${BASE_365_URL}/news/`, {
+    params: queryParams,
+    headers: HEADERS_365,
+    timeout: 8000,
+  });
+
+  const rawNews = Array.isArray(res.data?.news) ? res.data.news : Array.isArray(res.data?.articles) ? res.data.articles : [];
+  const sourcesMap = new Map<number, string>();
+  const rawSources = [
+    ...(Array.isArray(res.data?.newsSources) ? res.data.newsSources : []),
+    ...(Array.isArray(res.data?.sources) ? res.data.sources : []),
+  ];
+  for (const s of rawSources) {
+    if (s?.id && s?.name) sourcesMap.set(Number(s.id), String(s.name));
+  }
+
+  const limit = Math.min(50, Math.max(5, Number(params.limit || 25)));
+  const articles = rawNews.slice(0, limit).map((n: any) => ({
+    id: String(n.id || ""),
+    title: String(n.title || ""),
+    summary: String(n.description || n.summary || ""),
+    image: String(n.imageUrl || n.image || n.images?.[0]?.url || ""),
+    publishDate: String(n.publishDate || n.date || ""),
+    sourceName: String(n.sourceName || sourcesMap.get(Number(n.sourceId || 0)) || "365Scores"),
+    url: String(n.url || n.link || ""),
+    relatedCompetitorIds: Array.isArray(n.competitorIds) ? n.competitorIds : [],
+  }));
+
+  if (newsCache.size > 20) newsCache.clear();
+  newsCache.set(key, { ts: now, articles });
+  return articles;
+}
+
+const teamProfileCache = new Map<number, { ts: number; data: any }>();
+export async function fetchTeamProfile365(competitorId: number) {
+  const id = Number(competitorId);
+  if (!id) return null;
+  const now = Date.now();
+  const cached = teamProfileCache.get(id);
+  if (cached && now - cached.ts < 3 * 60_000) {
+    return cached.data;
+  }
+
+  const [compRes, squadsRes, gamesRes, transfersRes] = await Promise.all([
+    fetch365Get(`${BASE_365_URL}/competitors/`, {
+      params: { ...DEFAULT_PARAMS, competitors: id },
+      headers: HEADERS_365,
+      timeout: 8000,
+    }).catch(() => ({ data: {} })),
+    fetch365Get(`${BASE_365_URL}/squads/`, {
+      params: { ...DEFAULT_PARAMS, competitors: id },
+      headers: HEADERS_365,
+      timeout: 8000,
+    }).catch(() => ({ data: {} })),
+    fetch365Get(`${BASE_365_URL}/games/`, {
+      params: { ...DEFAULT_PARAMS, competitors: id },
+      headers: HEADERS_365,
+      timeout: 8000,
+    }).catch(() => ({ data: {} })),
+    fetchTransfers365({ competitorId: id, limit: 25 }).catch(() => ({ transfers: [] })),
+  ]);
+
+  const comp =
+    (Array.isArray(compRes.data?.competitors) ? compRes.data.competitors[0] : null) ||
+    compRes.data?.competitor ||
+    null;
+
+  const countriesMap = new Map<number, string>();
+  for (const c of [...(compRes.data?.countries || []), ...(squadsRes.data?.countries || [])]) {
+    if (c?.id && c?.name) countriesMap.set(Number(c.id), String(c.name));
+  }
+
+  const rawSquad = Array.isArray(squadsRes.data?.squads) ? squadsRes.data.squads[0] : null;
+  const rawAthletes = Array.isArray(rawSquad?.athletes) ? rawSquad.athletes : [];
+  const squad = rawAthletes.map((a: any) => {
+    const aid = Number(a.id || a.athleteId || 0);
+    const natId = Number(a.nationalityId || 0);
+    return {
+      id: aid,
+      name: String(a.name || a.shortName || ""),
+      shortName: String(a.shortName || a.name || ""),
+      photo: getAthletePhoto(aid),
+      jerseyNum: Number(a.jerseyNum || 0),
+      age: a.age ? Number(a.age) : undefined,
+      height: a.height ? Number(a.height) : undefined,
+      positionName: String(a.position?.name || a.formationPosition?.name || ""),
+      nationality: countriesMap.get(natId) || "",
+      countryFlag: getCountryFlag(natId),
+    };
+  });
+
+  const rawGames = Array.isArray(gamesRes.data?.games) ? gamesRes.data.games : [];
+  const mappedGames = rawGames.slice(0, 20).map((g: any, idx: number) => format365GameToMatchItem(g, idx, now));
+
+  const mainCompId = Number(comp?.mainCompetitionId || rawGames[0]?.competitionId || 0);
+  const compCountryId = Number(comp?.countryId || 0);
+
+  let standing: any = null;
+  let mainCompetitionName = "";
+  if (mainCompId > 0) {
+    try {
+      const stData = await fetchStandings365(mainCompId);
+      mainCompetitionName = stData?.competitionName || "";
+      for (const grp of stData?.groups || []) {
+        const foundRow = (grp.rows || []).find((r: any) => Number(r.teamId) === id);
+        if (foundRow) {
+          standing = { ...foundRow, groupName: grp.groupName };
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  const payload = {
+    id,
+    name: String(comp?.name || rawGames[0]?.homeCompetitor?.name || ""),
+    shortName: String(comp?.shortName || comp?.name || ""),
+    symbolicName: String(comp?.symbolicName || ""),
+    logo: getCompetitorLogo(id),
+    color: String(comp?.color || "#10B981"),
+    awayColor: String(comp?.awayColor || "#1E293B"),
+    countryName: countriesMap.get(compCountryId) || "",
+    countryFlag: getCountryFlag(compCountryId),
+    mainCompetitionId: mainCompId,
+    mainCompetitionName:
+      mainCompetitionName || POPULAR_COMPETITIONS_365.find((c) => c.id === mainCompId)?.name || "",
+    mainCompetitionLogo: getCompetitionLogo(mainCompId),
+    venue: comp?.venue?.name ? String(comp.venue.name) : "",
+    standing,
+    squad,
+    transfers: Array.isArray((transfersRes as any)?.transfers) ? (transfersRes as any).transfers : [],
+    recentMatches: mappedGames.filter((g: any) => g.isFinished365).slice(0, 8),
+    upcomingMatches: mappedGames.filter((g: any) => !g.isFinished365).slice(0, 8),
+  };
+
+  if (teamProfileCache.size > 60) teamProfileCache.clear();
+  teamProfileCache.set(id, { ts: now, data: payload });
+  return payload;
+}
+
+const playerProfileCache = new Map<number, { ts: number; data: any }>();
+export async function fetchPlayerProfile365(athleteId: number) {
+  const id = Number(athleteId);
+  if (!id) return null;
+  const now = Date.now();
+  const cached = playerProfileCache.get(id);
+  if (cached && now - cached.ts < 5 * 60_000) {
+    return cached.data;
+  }
+
+  const res = await fetch365Get(`${BASE_365_URL}/athletes/`, {
+    params: { ...DEFAULT_PARAMS, athletes: id },
+    headers: HEADERS_365,
+    timeout: 8000,
+  });
+
+  const ath =
+    (Array.isArray(res.data?.athletes) ? res.data.athletes[0] : null) ||
+    res.data?.athlete ||
+    null;
+  if (!ath) return null;
+
+  const countriesMap = new Map<number, string>();
+  for (const c of res.data?.countries || []) {
+    if (c?.id && c?.name) countriesMap.set(Number(c.id), String(c.name));
+  }
+  const compMap = new Map<number, any>();
+  for (const c of res.data?.competitors || []) {
+    if (c?.id) compMap.set(Number(c.id), c);
+  }
+
+  const natId = Number(ath.nationalityId || 0);
+  const clubId = Number(ath.clubId || ath.competitorId || 0);
+  const clubObj = compMap.get(clubId);
+
+  const payload = {
+    id,
+    name: String(ath.name || ath.shortName || ""),
+    shortName: String(ath.shortName || ath.name || ""),
+    photo: getAthletePhoto(id),
+    age: ath.age ? Number(ath.age) : undefined,
+    height: ath.height ? Number(ath.height) : undefined,
+    jerseyNum: ath.jerseyNum ? Number(ath.jerseyNum) : undefined,
+    positionName: String(ath.position?.name || ath.formationPosition?.name || ""),
+    nationality: countriesMap.get(natId) || "",
+    countryFlag: getCountryFlag(natId),
+    club: clubId
+      ? {
+          id: clubId,
+          name: String(clubObj?.name || ""),
+          logo: getCompetitorLogo(clubId),
+        }
+      : undefined,
+    careerStats: Array.isArray(ath.careerStats) ? ath.careerStats : [],
+    lastMatches: Array.isArray(ath.lastMatches) ? ath.lastMatches : [],
+  };
+
+  if (playerProfileCache.size > 100) playerProfileCache.clear();
+  playerProfileCache.set(id, { ts: now, data: payload });
+  return payload;
+}
+
+const h2hCache = new Map<number, { ts: number; data: any }>();
+export async function fetchMatchH2H365(gameId: number) {
+  const id = Number(gameId);
+  if (!id) return null;
+  const now = Date.now();
+  const cached = h2hCache.get(id);
+  if (cached && now - cached.ts < 3 * 60_000) {
+    return cached.data;
+  }
+
+  const res = await fetch365Get(`${BASE_365_URL}/games/h2h/`, {
+    params: { ...DEFAULT_PARAMS, gameId: id },
+    headers: HEADERS_365,
+    timeout: 8000,
+  }).catch(() => ({ data: {} }));
+
+  const game = res.data?.game || {};
+  const rawGames = Array.isArray(res.data?.h2hGames)
+    ? res.data.h2hGames
+    : Array.isArray(res.data?.games)
+    ? res.data.games
+    : [];
+
+  const homeId = Number(game.homeCompetitor?.id || 0);
+  const awayId = Number(game.awayCompetitor?.id || 0);
+
+  let homeWins = 0;
+  let awayWins = 0;
+  let draws = 0;
+  const matches = rawGames.slice(0, 12).map((g: any, idx: number) => {
+    const hs = Number(g.homeCompetitor?.score ?? -1);
+    const as = Number(g.awayCompetitor?.score ?? -1);
+    const hid = Number(g.homeCompetitor?.id || 0);
+    if (hs >= 0 && as >= 0) {
+      if (hs === as) draws++;
+      else if ((hid === homeId && hs > as) || (hid === awayId && as > hs)) homeWins++;
+      else awayWins++;
+    }
+    return format365GameToMatchItem(g, idx, now);
+  });
+
+  const payload = {
+    gameId: id,
+    summary: { homeWins, draws, awayWins, total: matches.length },
+    matches,
+  };
+
+  if (h2hCache.size > 60) h2hCache.clear();
+  h2hCache.set(id, { ts: now, data: payload });
+  return payload;
+}
+
+const competitionStatsCache = new Map<number, { ts: number; data: any }>();
+export async function fetchCompetitionStats365(competitionId: number) {
+  const compId = Number(competitionId) || 7;
+  const now = Date.now();
+  const cached = competitionStatsCache.get(compId);
+  if (cached && now - cached.ts < 5 * 60_000) {
+    return cached.data;
+  }
+
+  const res = await fetch365Get(`${BASE_365_URL}/stats/`, {
+    params: { ...DEFAULT_PARAMS, competitions: compId },
+    headers: HEADERS_365,
+    timeout: 9000,
+  });
+
+  const competitorsMap = new Map<number, any>();
+  for (const c of res.data?.competitors || []) {
+    if (c?.id) competitorsMap.set(Number(c.id), c);
+  }
+  const countriesMap = new Map<number, string>();
+  for (const c of res.data?.countries || []) {
+    if (c?.id && c?.name) countriesMap.set(Number(c.id), String(c.name));
+  }
+  const compMeta = Array.isArray(res.data?.competitions)
+    ? res.data.competitions.find((c: any) => Number(c.id) === compId) || res.data.competitions[0]
+    : null;
+
+  const mapAthleteTables = (tables: any[]) =>
+    (Array.isArray(tables) ? tables : []).map((t: any) => ({
+      id: Number(t.id || 0),
+      name: String(t.name || ""),
+      rows: (Array.isArray(t.rows) ? t.rows : []).map((r: any, idx: number) => {
+        const ent = r.entity || {};
+        const athleteId = Number(ent.id || 0);
+        const teamId = Number(ent.competitorId || 0);
+        const countryId = Number(ent.countryId || 0);
+        const teamObj = competitorsMap.get(teamId);
+        const primaryVal = String(r.stats?.[0]?.value ?? "0");
+        const extraStats = Array.isArray(r.stats)
+          ? r.stats.map((s: any) => ({
+              typeId: Number(s.typeId || 0),
+              value: String(s.value ?? ""),
+            }))
+          : [];
+        return {
+          rank: Number(r.position || idx) + 1,
+          athleteId,
+          name: String(ent.name || ent.shortName || ""),
+          shortName: String(ent.shortName || ent.name || ""),
+          photo: getAthletePhoto(athleteId),
+          positionName: String(ent.positionName || ent.positionShortName || ""),
+          teamId,
+          teamName: String(teamObj?.name || ""),
+          teamLogo: getCompetitorLogo(teamId),
+          countryId,
+          countryName: countriesMap.get(countryId) || "",
+          countryFlag: getCountryFlag(countryId),
+          value: primaryVal,
+          secondaryStat: String(r.secondaryStatName || ""),
+          stats: extraStats,
+        };
+      }),
+    }));
+
+  const mapTeamTables = (tables: any[]) =>
+    (Array.isArray(tables) ? tables : []).map((t: any) => ({
+      id: Number(t.id || 0),
+      name: String(t.name || ""),
+      rows: (Array.isArray(t.rows) ? t.rows : []).map((r: any, idx: number) => {
+        const ent = r.entity || {};
+        const teamId = Number(ent.id || 0);
+        const primaryVal = String(r.stats?.[0]?.value ?? "0");
+        return {
+          rank: Number(r.position || idx + 1),
+          teamId,
+          teamName: String(ent.name || ent.shortName || ""),
+          teamLogo: getCompetitorLogo(teamId),
+          value: primaryVal,
+          secondaryStat: String(r.secondaryStatName || ""),
+        };
+      }),
+    }));
+
+  const athleteTables = mapAthleteTables(res.data?.stats?.athletesStats?.tables);
+  const teamTables = mapTeamTables(res.data?.stats?.competitorsStats?.tables);
+
+  const topScorers = athleteTables.find((t) => t.id === 1)?.rows || athleteTables[0]?.rows || [];
+  const topAssists = athleteTables.find((t) => t.id === 3)?.rows || [];
+  const topRated = athleteTables.find((t) => t.id === 7)?.rows || [];
+
+  const payload = {
+    competitionId: compId,
+    competitionName: String(
+      compMeta?.name || POPULAR_COMPETITIONS_365.find((c) => c.id === compId)?.name || ""
+    ),
+    competitionLogo: getCompetitionLogo(compId),
+    competitions: POPULAR_COMPETITIONS_365,
+    topScorers,
+    topAssists,
+    topRated,
+    athleteTables,
+    teamTables,
+  };
+
+  if (competitionStatsCache.size > 40) competitionStatsCache.clear();
+  competitionStatsCache.set(compId, { ts: now, data: payload });
+  return payload;
+}
+
+const TRANSFER_POS_MAP: Record<number, string> = {
+  1: "حارس مرمى",
+  2: "مدافع",
+  3: "لاعب وسط",
+  4: "مهاجم",
+};
+
+const transfersCache = new Map<string, { ts: number; data: any }>();
+export async function fetchTransfers365(params: {
+  competitionId?: number;
+  competitorId?: number;
+  status?: string;
+  limit?: number;
+} = {}) {
+  const compId = Number(params.competitionId || 0);
+  const teamId = Number(params.competitorId || 0);
+  const statusFilter = String(params.status || "all").toLowerCase();
+  const limit = Math.min(80, Math.max(5, Number(params.limit || 40)));
+  const cacheKey = `${compId}:${teamId}`;
+  const now = Date.now();
+
+  let rawData: any;
+  const cached = transfersCache.get(cacheKey);
+  if (cached && now - cached.ts < 5 * 60_000) {
+    rawData = cached.data;
+  } else {
+    const queryParams: Record<string, any> = { ...DEFAULT_PARAMS };
+    if (teamId > 0) {
+      queryParams.competitors = teamId;
+    } else if (compId > 0) {
+      queryParams.competitions = compId;
+    } else {
+      queryParams.competitions = "7,11,17,25,35,649,572,552";
+    }
+    const res = await fetch365Get(`${BASE_365_URL}/transfers/`, {
+      params: queryParams,
+      headers: HEADERS_365,
+      timeout: 9000,
+    });
+    rawData = res.data || {};
+    if (transfersCache.size > 40) transfersCache.clear();
+    transfersCache.set(cacheKey, { ts: now, data: rawData });
+  }
+
+  const athletesMap = new Map<number, any>();
+  for (const a of rawData?.athletes || []) {
+    if (a?.id) athletesMap.set(Number(a.id), a);
+  }
+  const competitorsMap = new Map<number, any>();
+  for (const c of rawData?.competitors || []) {
+    if (c?.id) competitorsMap.set(Number(c.id), c);
+  }
+  const countriesMap = new Map<number, string>();
+  for (const c of rawData?.countries || []) {
+    if (c?.id && c?.name) countriesMap.set(Number(c.id), String(c.name));
+  }
+
+  const rawList = Array.isArray(rawData?.transfers) ? rawData.transfers : [];
+  let mapped = rawList.map((t: any) => {
+    const athleteId = Number(t.athleteId || 0);
+    const ath = athletesMap.get(athleteId);
+    const originId = Number(t.origin || 0);
+    const targetId = Number(t.target || 0);
+    const originComp = competitorsMap.get(originId);
+    const targetComp = competitorsMap.get(targetId);
+    const natId = Number(ath?.nationalityId || 0);
+    const statusId = Number(t.statusId || 0);
+    const isOfficial = statusId === 2;
+
+    return {
+      id: Number(t.id || 0),
+      type: Number(t.type || 0),
+      statusId,
+      statusName: String(t.statusName || (isOfficial ? "انتقالات تمت" : "تقارير")),
+      isOfficial,
+      isContractExtension: originId > 0 && originId === targetId,
+      price: String(t.price || "-"),
+      time: String(t.time || ""),
+      contractUntil: t.contractUntil ? String(t.contractUntil) : undefined,
+      athlete: {
+        id: athleteId,
+        name: String(ath?.name || ath?.shortName || `لاعب #${athleteId}`),
+        shortName: String(ath?.shortName || ath?.name || ""),
+        photo: getAthletePhoto(athleteId),
+        positionName: TRANSFER_POS_MAP[Number(t.positionId || 0)] || "",
+        nationality: countriesMap.get(natId) || "",
+        countryFlag: getCountryFlag(natId),
+      },
+      fromTeam: originId
+        ? {
+            id: originId,
+            name: String(originComp?.name || ""),
+            logo: getCompetitorLogo(originId),
+          }
+        : null,
+      toTeam: targetId
+        ? {
+            id: targetId,
+            name: String(targetComp?.name || ""),
+            logo: getCompetitorLogo(targetId),
+          }
+        : null,
+    };
+  });
+
+  if (statusFilter === "confirmed" || statusFilter === "official") {
+    mapped = mapped.filter((t: any) => t.isOfficial);
+  } else if (statusFilter === "rumors") {
+    mapped = mapped.filter((t: any) => !t.isOfficial);
+  }
+
+  return {
+    competitionId: compId || null,
+    competitorId: teamId || null,
+    competitions: POPULAR_COMPETITIONS_365,
+    total: mapped.length,
+    transfers: mapped.slice(0, limit),
+  };
+}
+
+const search365Cache = new Map<string, { ts: number; data: any }>();
+export async function searchFootball365(rawQuery: string) {
+  const q = String(rawQuery || "").trim().slice(0, 80);
+  if (q.length < 2) {
+    return { query: q, clubs: [], players: [], competitions: [] };
+  }
+
+  const key = q.toLowerCase();
+  const now = Date.now();
+  const cached = search365Cache.get(key);
+  if (cached && now - cached.ts < 3 * 60_000) {
+    return cached.data;
+  }
+
+  const res = await fetch365Get(`${BASE_365_URL}/search/`, {
+    params: { ...DEFAULT_PARAMS, query: q },
+    headers: HEADERS_365,
+    timeout: 7000,
+  });
+
+  const countriesMap = new Map<number, string>();
+  for (const c of res.data?.countries || []) {
+    if (c?.id && c?.name) countriesMap.set(Number(c.id), String(c.name));
+  }
+
+  const clubs = (Array.isArray(res.data?.competitors) ? res.data.competitors : [])
+    .filter((c: any) => Number(c.sportId) === 1 && !c.hideOnSearch)
+    .slice(0, 15)
+    .map((c: any) => ({
+      id: Number(c.id),
+      name: String(c.name || ""),
+      symbolicName: String(c.symbolicName || ""),
+      logo: getCompetitorLogo(Number(c.id)),
+      color: String(c.color || "#10B981"),
+      countryName: countriesMap.get(Number(c.countryId || 0)) || "",
+      countryFlag: getCountryFlag(Number(c.countryId || 0)),
+      mainCompetitionId: Number(c.mainCompetitionId || 0),
+    }));
+
+  const players = (Array.isArray(res.data?.athletes) ? res.data.athletes : [])
+    .filter((a: any) => Number(a.sportId) === 1)
+    .slice(0, 15)
+    .map((a: any) => ({
+      id: Number(a.id),
+      name: String(a.name || a.shortName || ""),
+      shortName: String(a.shortName || a.name || ""),
+      photo: getAthletePhoto(Number(a.id)),
+      clubId: Number(a.clubId || 0),
+      clubName: String(a.clubName || ""),
+      clubLogo: a.clubId ? getCompetitorLogo(Number(a.clubId)) : "",
+      countryName: countriesMap.get(Number(a.nationalityId || 0)) || "",
+      countryFlag: getCountryFlag(Number(a.nationalityId || 0)),
+    }));
+
+  const competitions = (Array.isArray(res.data?.competitions) ? res.data.competitions : [])
+    .filter((c: any) => Number(c.sportId) === 1)
+    .slice(0, 12)
+    .map((c: any) => ({
+      id: Number(c.id),
+      name: String(c.name || ""),
+      logo: getCompetitionLogo(Number(c.id)),
+      countryName: countriesMap.get(Number(c.countryId || 0)) || "",
+      countryFlag: getCountryFlag(Number(c.countryId || 0)),
+    }));
+
+  const payload = { query: q, clubs, players, competitions };
+  if (search365Cache.size > 60) search365Cache.clear();
+  search365Cache.set(key, { ts: now, data: payload });
+  return payload;
+}
+
+
 

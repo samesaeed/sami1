@@ -1,0 +1,20 @@
+{
+  "name": "samipulse-whatsapp-gateway",
+  "version": "1.0.0",
+  "description": "Lightweight 24/7 WhatsApp API Gateway (Baileys + Neon PostgreSQL) for Render Free Tier",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -88,7 +88,23 @@ import {
   findGame365ByTeams,
   enrichDramaLiveMatchesWith365,
   buildTodayMatchesFrom365,
+  buildMatchesForDateFrom365,
+  parseDateTo365Params,
+  fetchAllScoresToday,
+  resolveSmartChannelForGame365,
   getFormattedTodayScores365,
+  fetchStandings365,
+  resolveCompetitionIdByName,
+  fetchSportsNews365,
+  fetchTeamProfile365,
+  fetchPlayerProfile365,
+  fetchMatchH2H365,
+  getRecentGoalAlerts,
+  subscribeGoalAlerts,
+  POPULAR_COMPETITIONS_365,
+  fetchCompetitionStats365,
+  fetchTransfers365,
+  searchFootball365,
 } from './src/server/scores365.ts';
 import {
   getMasstvBootCatalog,
@@ -135,7 +151,19 @@ import {
   checkLoginRateLimit,
   recordLoginFailure,
   clearLoginFailures,
+  saveUserPushToken,
+  upsertUserPrediction,
+  settlePredictionsWithGames,
+  getUserPredictions,
+  getPredictionsLeaderboard,
 } from './src/server/appUsers.ts';
+import {
+  getWhatsAppGatewayStatus,
+  saveWhatsAppGatewayConfig,
+  sendWhatsAppMessage,
+  requestWhatsAppOtp,
+  verifyWhatsAppOtp,
+} from './src/server/whatsapp.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -157,6 +185,12 @@ function isAllowedAppOrigin(reqOrigin: string, reqHost: string): boolean {
       parsedOrigin.hostname === 'localhost' ||
       parsedOrigin.hostname === '127.0.0.1' ||
       parsedOrigin.hostname.endsWith('.run.app') ||
+      parsedOrigin.hostname.endsWith('.ai.studio') ||
+      parsedOrigin.hostname.endsWith('.web.app') ||
+      parsedOrigin.hostname.endsWith('.firebaseapp.com') ||
+      parsedOrigin.hostname.endsWith('.vercel.app') ||
+      parsedOrigin.hostname.endsWith('.netlify.app') ||
+      parsedOrigin.hostname.endsWith('.pages.dev') ||
       parsedOrigin.protocol === 'capacitor:' ||
       parsedOrigin.protocol === 'ionic:'
     ) {
@@ -3994,7 +4028,11 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
 
     const {
       matchId = '',
+      gameId = 0,
       game365Id = 0,
+      team1 = '',
+      team2 = '',
+      tournament = '',
       channelId,
       channelName = '',
       fgCode = serverDb.settings.defaultFgCode || '232425',
@@ -4015,15 +4053,20 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
     let resolvedChannelId = String(channelId || req.body?.id || '').trim();
     let resolvedChannelName = String(channelName || '').trim();
     let matchedScheduleUrl = '';
+    const effectiveGameId = Number(gameId || game365Id || 0) || (String(matchId).startsWith('g365_') ? Number(String(matchId).slice(5)) : 0);
 
-    // Allow external apps to click a match directly using matchId / game365Id (exact الاستراحة behavior)
-    if (!resolvedChannelId && (matchId || game365Id)) {
+    // Allow external apps to click ANY match (DramaLive OR 365Scores-only) directly using matchId / gameId / team names
+    if (!resolvedChannelId && (matchId || effectiveGameId || (team1 && team2))) {
       try {
         const todayMatches = await getFastEnrichedSportMatches(String(fgCode || '232425'), 'ar');
         const foundMatch = todayMatches.find(
           (m: any) =>
             (matchId && String(m.id) === String(matchId)) ||
-            (game365Id && Number(m.game365Id) === Number(game365Id))
+            (effectiveGameId && (Number(m.game365Id) === effectiveGameId || Number(m.gameId) === effectiveGameId)) ||
+            (team1 &&
+              team2 &&
+              String(m.firstTeam || '').includes(String(team1)) &&
+              String(m.secondTeam || '').includes(String(team2)))
         );
         if (foundMatch) {
           const primaryCh =
@@ -4035,8 +4078,49 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
             resolvedChannelName = String(primaryCh?.channelName || foundMatch.channelName || foundMatch.title || '').trim();
           }
           matchedScheduleUrl = String(primaryCh?.url || foundMatch.url || '').trim();
+        } else {
+          let targetGid = effectiveGameId;
+          if (!targetGid && team1 && team2) {
+            targetGid = (await findGame365ByTeams(String(team1), String(team2)).catch(() => 0)) || 0;
+          }
+          if (targetGid) {
+            const mc = await fetchMatchCenter365(targetGid).catch(() => null);
+            if (mc) {
+              const smart = resolveSmartChannelForGame365(
+                {
+                  competitionDisplayName: mc.competitionName || String(tournament || ''),
+                  tvNetworks: (mc.tvChannels || []).map((name: string) => ({ name })),
+                },
+                targetGid
+              );
+              resolvedChannelId = smart.channelId;
+              if (!resolvedChannelName) resolvedChannelName = smart.channelName;
+            }
+          }
+          if (!resolvedChannelId && (tournament || resolvedChannelName)) {
+            const smart = resolveSmartChannelForGame365(
+              {
+                competitionDisplayName: String(tournament || ''),
+                tvNetworks: resolvedChannelName ? [{ name: resolvedChannelName }] : [],
+              },
+              0
+            );
+            resolvedChannelId = smart.channelId;
+            if (!resolvedChannelName) resolvedChannelName = smart.channelName;
+          }
         }
       } catch {}
+    }
+
+    if (!resolvedChannelId && resolvedChannelName) {
+      const smart = resolveSmartChannelForGame365(
+        {
+          competitionDisplayName: String(tournament || ''),
+          tvNetworks: [{ name: resolvedChannelName }],
+        },
+        0
+      );
+      resolvedChannelId = smart.channelId;
     }
 
     const effectiveChannelName = resolvedChannelName || String(channelName || '').trim();
@@ -4273,11 +4357,41 @@ app.post(['/api/resolve-channel', '/api/app/resolve-channel'], async (req: Reque
         }
       }
 
-      if (!liveObj) {
-        return res.status(404).json({ error: 'لم يتم العثور على مصادر بث لهذه القناة' });
+      if (!liveObj && srvCfg.enableMasstv !== false && effectiveChannelName) {
+        try {
+          const cleanMtvQ = effectiveChannelName
+            .replace(/\b(hd|fhd|sd|uhd|4k)\b/gi, '')
+            .replace(/\([^)]*\)/g, '')
+            .trim();
+          if (cleanMtvQ) {
+            const mtvMatches = await getMasstvLiveChannels('442', cleanMtvQ, netCode, 20).catch(() => []);
+            if (mtvMatches.length > 0) {
+              const sId = String(mtvMatches[0].id || '').replace(/^mtv_live_/i, '').trim();
+              if (sId) {
+                const urls = buildMasstvLiveStreamUrls(sId, netCode);
+                options = [
+                  {
+                    label: `${mtvMatches[0].name || effectiveChannelName} • MASSTV HD`,
+                    quality: 'HD',
+                    rawUrl: urls.rawUrl,
+                    agent: 'VLC',
+                    isMasstv: true,
+                    masstvUrls: urls,
+                  } as UnifiedBeinOption,
+                ];
+              }
+            }
+          }
+        } catch {}
       }
 
-      options = parseBackupString(liveObj.url || '', liveObj.agent || '', liveObj.backup || '');
+      if (options.length === 0) {
+        if (!liveObj) {
+          return res.status(404).json({ error: 'لم يتم العثور على مصادر بث لهذه القناة' });
+        }
+
+        options = parseBackupString(liveObj.url || '', liveObj.agent || '', liveObj.backup || '');
+      }
     }
 
     if (options.length === 0) {
@@ -5811,9 +5925,11 @@ function formatMatchForApp(baseUrl: string, m: any) {
     url: String(m.url || '').trim(),
   };
 
+  const resolvedGameId = Number(m.gameId || m.game365Id || 0) || null;
   return {
-    id: String(m.id || ''),
-    game365Id: m.game365Id ? Number(m.game365Id) : null,
+    id: String(m.id || (resolvedGameId ? `g365_${resolvedGameId}` : '')),
+    gameId: resolvedGameId,
+    game365Id: resolvedGameId,
     title: String(m.title || `${m.firstTeam || 'الفريق 1'} × ${m.secondTeam || 'الفريق 2'}`),
     tournament: String(m.tournament || 'مباريات اليوم'),
     competitionId: Number(m.competitionId || 0),
@@ -5983,7 +6099,7 @@ app.get('/api/app/home', async (req: Request, res: Response) => {
   }
 });
 
-// 8. Sports App Matches Schedule (Exact الاستراحة Schema + Broadcasting Channels per Match)
+// 8. Sports App Matches Schedule (Supports ?date=YYYY-MM-DD + merges today's full schedule with gameId & channels[])
 app.get('/api/app/matches', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
@@ -5991,10 +6107,42 @@ app.get('/api/app/matches', async (req: Request, res: Response) => {
     const baseUrl = getRequestBaseUrl(req);
     const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
     const lang = String(req.query.lang || 'ar');
-    const matchesRaw = await getFastEnrichedSportMatches(fgCode, lang);
-    const matches = matchesRaw.map((m: any) => formatMatchForApp(baseUrl, m));
+    const rawDate = String(req.query.date || '').trim();
+    const parsedDate = parseDateTo365Params(rawDate);
+
+    let matches: ReturnType<typeof formatMatchForApp>[] = [];
+    if (!parsedDate.isToday) {
+      const dateRawMatches = await buildMatchesForDateFrom365(parsedDate.yyyymmdd, 90);
+      matches = dateRawMatches.map((m: any) => formatMatchForApp(baseUrl, m));
+    } else {
+      const [primaryRaw, allToday365] = await Promise.all([
+        getFastEnrichedSportMatches(fgCode, lang).catch(() => []),
+        buildMatchesForDateFrom365(undefined, 80).catch(() => []),
+      ]);
+      const primaryFormatted = primaryRaw.map((m: any) => formatMatchForApp(baseUrl, m));
+      const seenGameIds = new Set<number>(
+        primaryFormatted.map((m) => Number(m.gameId || m.game365Id || 0)).filter(Boolean)
+      );
+      const extraToday = allToday365
+        .filter((m: any) => !seenGameIds.has(Number(m.gameId || m.game365Id || 0)))
+        .map((m: any) => formatMatchForApp(baseUrl, m));
+      matches = [...primaryFormatted, ...extraToday];
+    }
+
+    // Opportunistically settle any pending user predictions when finished games are present
+    try {
+      settlePredictionsWithGames(matches);
+    } catch {}
+
     const matchChannels = extractScheduleChannelsFromMatches(matches);
-    res.json({ result: 0, total: matches.length, matches, matchChannels });
+    res.json({
+      result: 0,
+      date: parsedDate.yyyymmdd,
+      isToday: parsedDate.isToday,
+      total: matches.length,
+      matches,
+      matchChannels,
+    });
   } catch (err: any) {
     res.status(500).json({ result: -1, matches: [], matchChannels: [], error: err.message });
   }
@@ -6009,7 +6157,7 @@ app.get('/api/app/match-center', async (req: Request, res: Response) => {
     const baseUrl = getRequestBaseUrl(req);
     const fgCode = String(req.query.fgCode || serverDb.settings.defaultFgCode || '232425');
     const matchId = String(req.query.matchId || req.query.id || '').trim();
-    let gameId = Number(req.query.gameId || 0);
+    let gameId = Number(req.query.gameId || 0) || (matchId.startsWith('g365_') ? Number(matchId.slice(5)) : 0);
     const rawUrl = String(req.query.url || '').trim();
     let team1 = String(req.query.team1 || '').trim();
     let team2 = String(req.query.team2 || '').trim();
@@ -6025,7 +6173,7 @@ app.get('/api/app/match-center', async (req: Request, res: Response) => {
     const matchedScheduleRaw = todayMatches.find(
       (m: any) =>
         (matchId && String(m.id) === matchId) ||
-        (gameId && Number(m.game365Id) === gameId) ||
+        (gameId && Number(m.game365Id || m.gameId) === gameId) ||
         (team1 &&
           team2 &&
           String(m.firstTeam || '').trim().includes(team1) &&
@@ -6044,9 +6192,10 @@ app.get('/api/app/match-center', async (req: Request, res: Response) => {
       if (foundId) gameId = foundId;
     }
 
-    const watchInfo = formattedMatch
+    let watchInfo = formattedMatch
       ? {
           matchId: formattedMatch.id,
+          gameId: formattedMatch.gameId,
           game365Id: formattedMatch.game365Id,
           title: formattedMatch.title,
           channelId: formattedMatch.channelId,
@@ -6072,6 +6221,34 @@ app.get('/api/app/match-center', async (req: Request, res: Response) => {
         error: 'تعذر جلب تفاصيل التشكيلة والإحصائيات لهذه المباراة حالياً',
         watchInfo,
       });
+    }
+
+    if (!watchInfo) {
+      const smart = resolveSmartChannelForGame365(
+        {
+          competitionDisplayName: data.competitionName,
+          tvNetworks: (data.tvChannels || []).map((name: string) => ({ name })),
+        },
+        gameId
+      );
+      watchInfo = {
+        matchId: matchId || `g365_${gameId}`,
+        gameId,
+        game365Id: gameId,
+        title: `${data.homeTeam.name} × ${data.awayTeam.name}`,
+        channelId: smart.channelId,
+        channelName: smart.channelName,
+        commentator: '',
+        url: '',
+        channels: [
+          {
+            channelId: smart.channelId,
+            channelName: smart.channelName,
+            commentator: '',
+            url: '',
+          },
+        ],
+      };
     }
 
     return res.json({
@@ -6140,6 +6317,419 @@ app.get('/api/app/channels', async (req: Request, res: Response) => {
   }
 });
 
+// 8b. Server-Proxied 365Scores Endpoints (Standings, News, Team Profiles, Player Profiles, H2H)
+app.get('/api/app/standings', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const rawCompId = Number(req.query.competitionId || req.query.id || 0);
+    const tournament = String(req.query.tournament || '').trim();
+    const compId = rawCompId || resolveCompetitionIdByName(tournament);
+    const data = await fetchStandings365(compId);
+    res.json({ result: 0, ...data });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب جدول الترتيب' });
+  }
+});
+
+app.get('/api/app/news', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const articles = await fetchSportsNews365({
+      competitors: String(req.query.competitors || '').trim() || undefined,
+      competitions: String(req.query.competitions || '').trim() || undefined,
+      limit: Number(req.query.limit || 25),
+    });
+    res.json({ result: 0, total: articles.length, articles });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, articles: [], error: err.message || 'تعذر جلب الأخبار الرياضية' });
+  }
+});
+
+app.get(['/api/app/team', '/api/app/team/:teamId'], async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const teamId = Number(req.params.teamId || req.query.id || req.query.teamId || 0);
+    if (!teamId) {
+      return res.status(400).json({ result: -1, error: 'يرجى تحديد معرف الفريق (teamId)' });
+    }
+    const baseUrl = getRequestBaseUrl(req);
+    const data = await fetchTeamProfile365(teamId);
+    if (!data) {
+      return res.status(404).json({ result: 1, error: 'لم يتم العثور على بيانات الفريق' });
+    }
+    const payload = {
+      ...data,
+      recentMatches: (data.recentMatches || []).map((m: any) => formatMatchForApp(baseUrl, m)),
+      upcomingMatches: (data.upcomingMatches || []).map((m: any) => formatMatchForApp(baseUrl, m)),
+    };
+    res.json({ result: 0, data: payload });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب ملف الفريق' });
+  }
+});
+
+app.get(['/api/app/player', '/api/app/player/:athleteId'], async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const athleteId = Number(req.params.athleteId || req.query.id || req.query.athleteId || 0);
+    if (!athleteId) {
+      return res.status(400).json({ result: -1, error: 'يرجى تحديد معرف اللاعب (athleteId)' });
+    }
+    const data = await fetchPlayerProfile365(athleteId);
+    if (!data) {
+      return res.status(404).json({ result: 1, error: 'لم يتم العثور على بيانات اللاعب' });
+    }
+    res.json({ result: 0, data });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب ملف اللاعب' });
+  }
+});
+
+app.get('/api/app/h2h', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    let gameId = Number(req.query.gameId || 0);
+    const team1 = String(req.query.team1 || '').trim();
+    const team2 = String(req.query.team2 || '').trim();
+    if (!gameId && (team1 || team2)) {
+      gameId = (await findGame365ByTeams(team1, team2).catch(() => 0)) || 0;
+    }
+    if (!gameId) {
+      return res.status(400).json({ result: -1, error: 'يرجى تحديد معرف المباراة (gameId)' });
+    }
+    const baseUrl = getRequestBaseUrl(req);
+    const data = await fetchMatchH2H365(gameId);
+    if (!data) {
+      return res.status(404).json({ result: 1, error: 'تعذر جلب سجل المواجهات المباشرة' });
+    }
+    const payload = {
+      ...data,
+      matches: (data.matches || []).map((m: any) => formatMatchForApp(baseUrl, m)),
+    };
+    res.json({ result: 0, data: payload });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب سجل المواجهات' });
+  }
+});
+
+// Top Scorers, Assists, Cards & Team Stats Leaders per Competition
+app.get(['/api/app/top-scorers', '/api/app/stats'], async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const rawCompId = Number(req.query.competitionId || req.query.id || 0);
+    const tournament = String(req.query.tournament || '').trim();
+    const compId = rawCompId || resolveCompetitionIdByName(tournament);
+    const data = await fetchCompetitionStats365(compId);
+    res.json({ result: 0, ...data });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, error: err.message || 'تعذر جلب جدول الهدافين والإحصائيات' });
+  }
+});
+
+// Football Transfers (Confirmed + Rumors + Contract Extensions)
+app.get('/api/app/transfers', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const rawCompId = Number(req.query.competitionId || 0);
+    const tournament = String(req.query.tournament || '').trim();
+    const compId = rawCompId || (tournament ? resolveCompetitionIdByName(tournament) : 0);
+    const teamId = Number(req.query.competitorId || req.query.teamId || 0);
+    const status = String(req.query.status || 'all').trim();
+    const limit = Number(req.query.limit || 40);
+    const data = await fetchTransfers365({
+      competitionId: compId || undefined,
+      competitorId: teamId || undefined,
+      status,
+      limit,
+    });
+    res.json({ result: 0, ...data });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, transfers: [], error: err.message || 'تعذر جلب أخبار وسوق الانتقالات' });
+  }
+});
+
+// Universal Football Search (Clubs, Players, Competitions)
+app.get('/api/app/search', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    const q = String(req.query.q || req.query.query || '').trim();
+    const data = await searchFootball365(q);
+    res.json({ result: 0, ...data });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, clubs: [], players: [], competitions: [], error: err.message || 'تعذر البحث حالياً' });
+  }
+});
+
+// Popular Football Competitions Catalog
+app.get('/api/app/competitions', async (req: Request, res: Response) => {
+  const access = await verifyNetworkAccess(req);
+  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+  res.json({ result: 0, competitions: POPULAR_COMPETITIONS_365 });
+});
+
+// 8c. Predictions Contest & Leaderboard (Persisted in Server DB — Automatic Points Settlement)
+app.post('/api/app/predictions', (req: Request, res: Response) => {
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول للمشاركة في مسابقة التوقعات' });
+  }
+  const rawHomeScore = req.body?.predictedHomeScore ?? req.body?.homeScore;
+  const rawAwayScore = req.body?.predictedAwayScore ?? req.body?.awayScore;
+  const outcome = upsertUserPrediction(authCheck.user.id, {
+    matchId: req.body?.matchId,
+    gameId: Number(req.body?.gameId || req.body?.game365Id || 0),
+    homeTeam: req.body?.homeTeam || req.body?.firstTeam,
+    awayTeam: req.body?.awayTeam || req.body?.secondTeam,
+    homeLogo: req.body?.homeLogo || req.body?.firstTeamImage,
+    awayLogo: req.body?.awayLogo || req.body?.secondTeamImage,
+    tournament: req.body?.tournament,
+    matchStartTime: req.body?.matchStartTime || req.body?.startTimeIso,
+    predictedHomeScore: rawHomeScore === '' || rawHomeScore === null || rawHomeScore === undefined ? NaN : Number(rawHomeScore),
+    predictedAwayScore: rawAwayScore === '' || rawAwayScore === null || rawAwayScore === undefined ? NaN : Number(rawAwayScore),
+  });
+  if (outcome.ok === false) {
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+  return res.json({
+    result: 0,
+    prediction: outcome.prediction,
+    stats: getUserPredictions(authCheck.user.id),
+    message: 'تم حفظ توقعك بنجاح',
+  });
+});
+
+app.get('/api/app/predictions', async (req: Request, res: Response) => {
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول لعرض توقعاتك ونقاطك' });
+  }
+  try {
+    const todayGames = await fetchAllScoresToday().catch(() => []);
+    settlePredictionsWithGames(todayGames);
+  } catch {}
+  return res.json({
+    result: 0,
+    ...getUserPredictions(authCheck.user.id),
+  });
+});
+
+app.get('/api/app/leaderboard', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    try {
+      const todayGames = await fetchAllScoresToday().catch(() => []);
+      settlePredictionsWithGames(todayGames);
+    } catch {}
+    const authCheck = verifyAppUserFromRequest(req);
+    const limit = Math.min(100, Math.max(5, Number(req.query.limit || 30)));
+    const board = getPredictionsLeaderboard(limit, authCheck.valid ? authCheck.user?.id : undefined);
+    res.json({ result: 0, ...board });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, leaderboard: [], error: err.message });
+  }
+});
+
+// 8d. Real-Time Live Goal & Match Alerts Feed + Push Token Registration
+app.post('/api/app/push-token', (req: Request, res: Response) => {
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول لحفظ رمز الإشعارات' });
+  }
+  const saved = saveUserPushToken(
+    authCheck.user.id,
+    String(req.body?.token || req.body?.fcmToken || ''),
+    String(req.body?.platform || 'android')
+  );
+  if (!saved) {
+    return res.status(400).json({ result: -1, error: 'رمز الإشعارات غير صالح' });
+  }
+  return res.json({ result: 0, message: 'تم ربط جهازك بنظام التنبيهات بنجاح' });
+});
+
+app.get('/api/app/notifications', async (req: Request, res: Response) => {
+  try {
+    const access = await verifyNetworkAccess(req);
+    if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+    // Refresh live snapshot so recent goal/card/kickoff events are populated
+    await fetchAllScoresToday().catch(() => []);
+    const since = String(req.query.since || '').trim();
+    const goalAlerts = getRecentGoalAlerts(since || undefined);
+
+    const announcements =
+      !since && serverDb.settings.announcement
+        ? [
+            {
+              id: 'ann_server_current',
+              type: 'announcement',
+              gameId: 0,
+              title: serverDb.settings.brandName || 'تنبيه الإدارة',
+              body: serverDb.settings.announcement,
+              createdAt: new Date().toISOString(),
+            },
+          ]
+        : [];
+
+    const notifications = [...announcements, ...goalAlerts];
+    res.json({
+      result: 0,
+      count: notifications.length,
+      notifications,
+      serverTime: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(500).json({ result: -1, notifications: [], error: err.message });
+  }
+});
+
+app.get('/api/app/notifications/stream', async (req: Request, res: Response) => {
+  const access = await verifyNetworkAccess(req);
+  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  res.write(`event: connected\ndata: ${JSON.stringify({ serverTime: new Date().toISOString() })}\n\n`);
+
+  const unsub = subscribeGoalAlerts((alert) => {
+    if (!res.writableEnded) {
+      res.write(`event: alert\ndata: ${JSON.stringify(alert)}\n\n`);
+    }
+  });
+
+  const keepAlive = setInterval(() => {
+    if (!res.writableEnded) {
+      res.write(`: ping ${Date.now()}\n\n`);
+    }
+  }, 20_000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    unsub();
+  });
+});
+
+// 8e. Isolated External WhatsApp Gateway (Admin Management + App OTP)
+app.get('/api/admin/whatsapp/status', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بالوصول لإعدادات الواتساب' });
+  }
+  const status = await getWhatsAppGatewayStatus();
+  return res.json({ result: 0, ...status });
+});
+
+app.post('/api/admin/whatsapp/config', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بتعديل إعدادات الواتساب' });
+  }
+  try {
+    saveWhatsAppGatewayConfig({
+      enabled: req.body?.enabled,
+      gatewayUrl: req.body?.gatewayUrl,
+      apiKey: req.body?.apiKey,
+      defaultCountryCode: req.body?.defaultCountryCode,
+    });
+    const status = await getWhatsAppGatewayStatus();
+    return res.json({
+      result: 0,
+      message: 'تم حفظ إعدادات بوابة الواتساب بنجاح',
+      ...status,
+    });
+  } catch (err: any) {
+    return res.status(400).json({ result: -1, error: err?.message || 'بيانات البوابة غير صالحة' });
+  }
+});
+
+app.post('/api/admin/whatsapp/test', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بإرسال رسائل تجريبية' });
+  }
+  const to = String(req.body?.to || req.body?.phone || '').trim();
+  const message =
+    String(req.body?.message || '').trim() ||
+    `رسالة تجريبية من سيرفر ${serverDb.settings.brandName || 'StreamPulse'} — البوابة تعمل بنجاح ✅`;
+
+  const outcome = await sendWhatsAppMessage({ to, message });
+  if (outcome.ok === false) {
+    return res.status(400).json({ result: -1, error: outcome.error });
+  }
+  return res.json({
+    result: 0,
+    message: 'تم إرسال رسالة الواتساب بنجاح',
+    to: outcome.to,
+    messageId: outcome.messageId,
+  });
+});
+
+app.post('/api/app/whatsapp/send-otp', async (req: Request, res: Response) => {
+  const access = await verifyNetworkAccess(req);
+  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+  const ip = getClientIp(req);
+  const limitCheck = checkLoginRateLimit(ip);
+  if (!limitCheck.allowed) {
+    return res.status(429).json({
+      result: -1,
+      error: `تم تجاوز عدد المحاولات المسموح. يرجى الانتظار ${limitCheck.remainingSeconds} ثانية.`,
+    });
+  }
+
+  const outcome = await requestWhatsAppOtp(
+    String(req.body?.phone || ''),
+    serverDb.settings.brandName || 'تطبيق الرياضة'
+  );
+  if (outcome.ok === false) {
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+  return res.json({
+    result: 0,
+    phone: outcome.phone,
+    expiresInSeconds: outcome.expiresInSeconds,
+    message: 'تم إرسال رمز التحقق عبر واتساب بنجاح',
+  });
+});
+
+app.post('/api/app/whatsapp/verify-otp', async (req: Request, res: Response) => {
+  const access = await verifyNetworkAccess(req);
+  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+
+  const ip = getClientIp(req);
+  const limitCheck = checkLoginRateLimit(ip);
+  if (!limitCheck.allowed) {
+    return res.status(429).json({
+      result: -1,
+      error: `تم تجاوز عدد المحاولات المسموح. يرجى الانتظار ${limitCheck.remainingSeconds} ثانية.`,
+    });
+  }
+
+  const outcome = verifyWhatsAppOtp(String(req.body?.phone || ''), String(req.body?.code || ''));
+  if (outcome.ok === false) {
+    recordLoginFailure(ip);
+    return res.status(outcome.status).json({ result: -1, error: outcome.error });
+  }
+  clearLoginFailures(ip);
+  return res.json({
+    result: 0,
+    verified: true,
+    phone: outcome.phone,
+    message: 'تم التحقق من رقم الواتساب بنجاح',
+  });
+});
+
 // 9. Serve Integration Spec File directly from server
 app.get('/api/app/guide', (req: Request, res: Response) => {
   const baseUrl = getRequestBaseUrl(req);
@@ -6153,14 +6743,34 @@ app.get('/api/app/guide', (req: Request, res: Response) => {
       profile: 'GET /api/app/me (Header: Authorization: Bearer <token>)',
       favorites: 'POST /api/app/favorites { favorites: string[] }',
       logout: 'POST /api/app/logout',
+      whatsappSendOtp: 'POST /api/app/whatsapp/send-otp { phone }',
+      whatsappVerifyOtp: 'POST /api/app/whatsapp/verify-otp { phone, code }',
     },
     sportsAndStreaming: {
       homeBundle: 'GET /api/app/home (Returns matches schedule + matchChannels strictly from today matches + highlights)',
-      matchesSchedule: 'GET /api/app/matches (Returns all today matches with live scores, 365Scores flags, and channels[])',
-      matchCenter365: 'GET /api/app/match-center?gameId=... or ?matchId=... or ?team1=...&team2=... (Lineups, pitch formations, stats, events, predictions + watchInfo)',
+      matchesSchedule: 'GET /api/app/matches?date=YYYY-MM-DD (Supports today, past & upcoming dates; includes gameId + channels[])',
+      matchCenter365: 'GET /api/app/match-center?gameId=... or ?matchId=... or ?team1=...&team2=... (Lineups, formations, stats, events, predictions + watchInfo)',
       scheduleChannels: 'GET /api/app/channels (Returns channels strictly from today match schedule)',
       highlights: 'GET /api/app/highlights?league=all',
-      resolveStream: 'POST /api/app/resolve-channel { matchId?, channelId?, channelName?, url?, optionIndex?, autoProbe? }',
+      resolveStream: 'POST /api/app/resolve-channel { matchId?, gameId?, channelId?, channelName?, team1?, team2?, tournament?, url?, optionIndex? }',
+    },
+    dataAndEngagement: {
+      competitions: 'GET /api/app/competitions (Popular leagues catalog)',
+      standings: 'GET /api/app/standings?competitionId=7 (or ?tournament=...)',
+      topScorers: 'GET /api/app/top-scorers?competitionId=7 (Goals, assists, ratings, cards)',
+      stats: 'GET /api/app/stats?competitionId=7 (Full player & team stat leaderboards)',
+      transfers: 'GET /api/app/transfers?competitionId=...&teamId=...&status=all|confirmed|rumors',
+      search: 'GET /api/app/search?q=... (Search clubs, players, competitions)',
+      news: 'GET /api/app/news?limit=25',
+      teamProfile: 'GET /api/app/team/:teamId (Club info, league rank/standing, squad, transfers, matches)',
+      playerProfile: 'GET /api/app/player/:athleteId',
+      h2h: 'GET /api/app/h2h?gameId=...',
+      submitPrediction: 'POST /api/app/predictions { gameId, matchId?, homeTeam, awayTeam, predictedHomeScore, predictedAwayScore, matchStartTime? }',
+      myPredictions: 'GET /api/app/predictions',
+      leaderboard: 'GET /api/app/leaderboard',
+      notifications: 'GET /api/app/notifications?since=... (Live goals, red cards, kickoff, fulltime + admin alerts)',
+      notificationsStream: 'GET /api/app/notifications/stream (Real-time SSE stream)',
+      pushToken: 'POST /api/app/push-token { token, platform }',
     },
   });
 });
@@ -6171,6 +6781,15 @@ app.get('/owner.html', (_req, res) => {
 
 app.get('/portal.html', (_req, res) => {
   res.sendFile(path.join(__dirname, 'portal.html'));
+});
+
+// Ensure API routes always return JSON on malformed payloads or unexpected errors (never HTML)
+app.use('/api', (err: any, _req: Request, res: Response, _next: any) => {
+  const status = Number(err?.status || err?.statusCode || 500);
+  res.status(status).json({
+    result: -1,
+    error: status === 400 ? 'صيغة JSON المرسلة غير صالحة' : (err?.message || 'خطأ داخلي في السيرفر'),
+  });
 });
 
 async function startServer() {

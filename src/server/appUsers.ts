@@ -17,6 +17,10 @@ export interface AppUserRecord {
   planName: string;
   favorites: string[];
   devices: string[];
+  points?: number;
+  correctPredictions?: number;
+  predictionsCount?: number;
+  pushTokens?: Array<{ token: string; platform: string; updatedAt: string }>;
   createdAt: string;
   lastLoginAt: string;
 }
@@ -32,12 +36,40 @@ export interface PublicAppUser {
   status: 'active' | 'suspended';
   planName: string;
   favorites: string[];
+  points: number;
+  correctPredictions: number;
+  predictionsCount: number;
   createdAt: string;
   lastLoginAt: string;
 }
 
+export interface AppPredictionRecord {
+  id: string;
+  userId: string;
+  matchId: string;
+  gameId: number;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string;
+  awayLogo: string;
+  tournament: string;
+  matchStartTime: string;
+  predictedHomeScore: number;
+  predictedAwayScore: number;
+  predictedOutcome: 'home' | 'draw' | 'away';
+  status: 'pending' | 'exact' | 'outcome' | 'wrong';
+  pointsAwarded: number;
+  actualHomeScore?: number;
+  actualAwayScore?: number;
+  createdAt: string;
+  updatedAt: string;
+  settledAt?: string;
+}
+
 const APP_USERS_FILE = path.join(process.cwd(), 'app-users.json');
 const APP_USERS_BACKUP_FILE = path.join(process.cwd(), 'app-users.backup.json');
+const APP_PREDICTIONS_FILE = path.join(process.cwd(), 'app-predictions.json');
+const APP_PREDICTIONS_BACKUP_FILE = path.join(process.cwd(), 'app-predictions.backup.json');
 
 const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
 function getSessionSecret(): string {
@@ -86,6 +118,45 @@ export function saveAppUsersDb() {
 
 loadAppUsersDb();
 
+let appPredictionsList: AppPredictionRecord[] = [];
+
+function loadPredictionsDb(): AppPredictionRecord[] {
+  try {
+    if (fs.existsSync(APP_PREDICTIONS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(APP_PREDICTIONS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) {
+        appPredictionsList = parsed;
+        return appPredictionsList;
+      }
+    }
+    if (fs.existsSync(APP_PREDICTIONS_BACKUP_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(APP_PREDICTIONS_BACKUP_FILE, 'utf8'));
+      if (Array.isArray(parsed)) {
+        appPredictionsList = parsed;
+        return appPredictionsList;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load app-predictions.json:', err);
+  }
+  appPredictionsList = [];
+  return appPredictionsList;
+}
+
+function savePredictionsDb() {
+  try {
+    const json = JSON.stringify(appPredictionsList, null, 2);
+    const tmpFile = `${APP_PREDICTIONS_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, json, 'utf8');
+    fs.renameSync(tmpFile, APP_PREDICTIONS_FILE);
+    fs.writeFileSync(APP_PREDICTIONS_BACKUP_FILE, json, 'utf8');
+  } catch (err) {
+    console.error('Failed to save app-predictions.json:', err);
+  }
+}
+
+loadPredictionsDb();
+
 setInterval(() => {
   const now = Date.now();
   for (const [k, exp] of revokedTokenHashes.entries()) {
@@ -110,6 +181,9 @@ export function toPublicAppUser(user: AppUserRecord): PublicAppUser {
     status: user.status,
     planName: user.planName,
     favorites: Array.isArray(user.favorites) ? user.favorites : [],
+    points: Number(user.points || 0),
+    correctPredictions: Number(user.correctPredictions || 0),
+    predictionsCount: Number(user.predictionsCount || 0),
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
   };
@@ -539,3 +613,223 @@ export function deleteAppUserById(userId: string): boolean {
   }
   return false;
 }
+
+export function saveUserPushToken(
+  userId: string,
+  pushToken: string,
+  platform: string = 'android'
+): boolean {
+  const cleanToken = String(pushToken || '').trim();
+  if (!cleanToken || cleanToken.length < 10 || cleanToken.length > 512) return false;
+  const user = appUsersList.find((u) => u.id === userId);
+  if (!user) return false;
+  const list = Array.isArray(user.pushTokens) ? user.pushTokens : [];
+  const filtered = list.filter((p) => p.token !== cleanToken);
+  filtered.unshift({
+    token: cleanToken,
+    platform: String(platform || 'android').trim().slice(0, 32),
+    updatedAt: new Date().toISOString(),
+  });
+  user.pushTokens = filtered.slice(0, 8);
+  saveAppUsersDb();
+  return true;
+}
+
+function recalculateUserPredictionStats(userId: string) {
+  const user = appUsersList.find((u) => u.id === userId);
+  if (!user) return;
+  const userPreds = appPredictionsList.filter((p) => p.userId === userId);
+  user.predictionsCount = userPreds.length;
+  user.correctPredictions = userPreds.filter((p) => p.status === 'exact' || p.status === 'outcome').length;
+  user.points = userPreds.reduce((sum, p) => sum + Number(p.pointsAwarded || 0), 0);
+}
+
+export function upsertUserPrediction(
+  userId: string,
+  params: {
+    matchId?: string;
+    gameId?: number;
+    homeTeam?: string;
+    awayTeam?: string;
+    homeLogo?: string;
+    awayLogo?: string;
+    tournament?: string;
+    matchStartTime?: string;
+    predictedHomeScore: number;
+    predictedAwayScore: number;
+  }
+): { ok: true; prediction: AppPredictionRecord } | { ok: false; status: number; error: string } {
+  const user = appUsersList.find((u) => u.id === userId);
+  if (!user) return { ok: false, status: 401, error: 'الحساب غير موجود' };
+
+  const gameId = Number(params.gameId || 0);
+  const matchId = String(params.matchId || (gameId ? `g365_${gameId}` : '')).trim();
+  if (!gameId && !matchId) {
+    return { ok: false, status: 400, error: 'يرجى تحديد معرف المباراة (gameId أو matchId)' };
+  }
+
+  const hScore = Number(params.predictedHomeScore);
+  const aScore = Number(params.predictedAwayScore);
+  if (!Number.isInteger(hScore) || !Number.isInteger(aScore) || hScore < 0 || hScore > 25 || aScore < 0 || aScore > 25) {
+    return { ok: false, status: 400, error: 'يرجى إدخال نتيجة صحيحة بين 0 و 25' };
+  }
+
+  const startStr = String(params.matchStartTime || '').trim();
+  if (startStr) {
+    const startMs = new Date(startStr).getTime();
+    if (!Number.isNaN(startMs) && Date.now() >= startMs) {
+      return { ok: false, status: 400, error: 'انتهى وقت التوقع لأن المباراة قد بدأت بالفعل' };
+    }
+  }
+
+  const outcome: 'home' | 'draw' | 'away' =
+    hScore > aScore ? 'home' : hScore < aScore ? 'away' : 'draw';
+  const nowIso = new Date().toISOString();
+
+  const existing = appPredictionsList.find(
+    (p) => p.userId === userId && ((gameId && p.gameId === gameId) || (matchId && p.matchId === matchId))
+  );
+
+  if (existing) {
+    if (existing.status !== 'pending') {
+      return { ok: false, status: 400, error: 'لا يمكن تعديل توقع لمباراة منتهية بالفعل' };
+    }
+    existing.predictedHomeScore = hScore;
+    existing.predictedAwayScore = aScore;
+    existing.predictedOutcome = outcome;
+    if (params.homeTeam) existing.homeTeam = String(params.homeTeam).slice(0, 80);
+    if (params.awayTeam) existing.awayTeam = String(params.awayTeam).slice(0, 80);
+    if (params.homeLogo) existing.homeLogo = String(params.homeLogo).slice(0, 300);
+    if (params.awayLogo) existing.awayLogo = String(params.awayLogo).slice(0, 300);
+    if (params.tournament) existing.tournament = String(params.tournament).slice(0, 100);
+    if (startStr) existing.matchStartTime = startStr;
+    existing.updatedAt = nowIso;
+    savePredictionsDb();
+    return { ok: true, prediction: existing };
+  }
+
+  const newPred: AppPredictionRecord = {
+    id: `pred_${crypto.randomBytes(8).toString('hex')}`,
+    userId,
+    matchId,
+    gameId,
+    homeTeam: String(params.homeTeam || 'الفريق الأول').slice(0, 80),
+    awayTeam: String(params.awayTeam || 'الفريق الثاني').slice(0, 80),
+    homeLogo: String(params.homeLogo || '').slice(0, 300),
+    awayLogo: String(params.awayLogo || '').slice(0, 300),
+    tournament: String(params.tournament || 'مباريات اليوم').slice(0, 100),
+    matchStartTime: startStr,
+    predictedHomeScore: hScore,
+    predictedAwayScore: aScore,
+    predictedOutcome: outcome,
+    status: 'pending',
+    pointsAwarded: 0,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  appPredictionsList.unshift(newPred);
+  recalculateUserPredictionStats(userId);
+  savePredictionsDb();
+  saveAppUsersDb();
+  return { ok: true, prediction: newPred };
+}
+
+export function settlePredictionsWithGames(games: any[]): number {
+  if (!Array.isArray(games) || games.length === 0) return 0;
+  const pendingPreds = appPredictionsList.filter((p) => p.status === 'pending');
+  if (pendingPreds.length === 0) return 0;
+
+  const gameById = new Map<number, any>();
+  for (const g of games) {
+    const gid = Number(g?.id || g?.gameId || g?.game365Id || 0);
+    if (gid) gameById.set(gid, g);
+  }
+
+  let settledCount = 0;
+  const affectedUsers = new Set<string>();
+  const nowIso = new Date().toISOString();
+
+  for (const pred of pendingPreds) {
+    const g = pred.gameId ? gameById.get(pred.gameId) : undefined;
+    if (!g) continue;
+    const isFinished = Number(g.statusGroup) === 4 || Boolean(g.isFinished365);
+    if (!isFinished) continue;
+
+    const rawHome = g.homeCompetitor?.score ?? g.score365Home ?? g.firstTeamScore;
+    const rawAway = g.awayCompetitor?.score ?? g.score365Away ?? g.secondTeamScore;
+    const actualHome = Number(rawHome);
+    const actualAway = Number(rawAway);
+    if (Number.isNaN(actualHome) || Number.isNaN(actualAway) || actualHome < 0 || actualAway < 0) {
+      continue;
+    }
+
+    const actualOutcome: 'home' | 'draw' | 'away' =
+      actualHome > actualAway ? 'home' : actualHome < actualAway ? 'away' : 'draw';
+
+    if (pred.predictedHomeScore === actualHome && pred.predictedAwayScore === actualAway) {
+      pred.status = 'exact';
+      pred.pointsAwarded = 10;
+    } else if (pred.predictedOutcome === actualOutcome) {
+      pred.status = 'outcome';
+      pred.pointsAwarded = 3;
+    } else {
+      pred.status = 'wrong';
+      pred.pointsAwarded = 0;
+    }
+    pred.actualHomeScore = actualHome;
+    pred.actualAwayScore = actualAway;
+    pred.settledAt = nowIso;
+    pred.updatedAt = nowIso;
+    settledCount++;
+    affectedUsers.add(pred.userId);
+  }
+
+  if (settledCount > 0) {
+    for (const uid of affectedUsers) {
+      recalculateUserPredictionStats(uid);
+    }
+    savePredictionsDb();
+    saveAppUsersDb();
+  }
+  return settledCount;
+}
+
+export function getUserPredictions(userId: string) {
+  const preds = appPredictionsList.filter((p) => p.userId === userId);
+  const user = appUsersList.find((u) => u.id === userId);
+  return {
+    predictions: preds,
+    totalPoints: Number(user?.points || 0),
+    correctPredictions: Number(user?.correctPredictions || 0),
+    predictionsCount: Number(user?.predictionsCount || preds.length),
+  };
+}
+
+export function getPredictionsLeaderboard(limit: number = 30, currentUserId?: string) {
+  const sorted = [...appUsersList]
+    .filter((u) => u.status === 'active')
+    .sort((a, b) => {
+      const ptsDiff = Number(b.points || 0) - Number(a.points || 0);
+      if (ptsDiff !== 0) return ptsDiff;
+      const corrDiff = Number(b.correctPredictions || 0) - Number(a.correctPredictions || 0);
+      if (corrDiff !== 0) return corrDiff;
+      return Number(b.predictionsCount || 0) - Number(a.predictionsCount || 0);
+    });
+
+  const top = sorted.slice(0, limit).map((u, idx) => ({
+    rank: idx + 1,
+    userId: u.id,
+    name: u.name,
+    avatar: u.avatar,
+    points: Number(u.points || 0),
+    correctPredictions: Number(u.correctPredictions || 0),
+    predictionsCount: Number(u.predictionsCount || 0),
+  }));
+
+  const myIndex = currentUserId ? sorted.findIndex((u) => u.id === currentUserId) : -1;
+  const myRank = myIndex !== -1 ? myIndex + 1 : null;
+
+  return { leaderboard: top, myRank };
+}
+
