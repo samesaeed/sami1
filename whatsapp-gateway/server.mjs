@@ -135,6 +135,18 @@ function enqueueSend(taskFn) {
   return run;
 }
 
+// Bounded cache of recently sent messages so WhatsApp E2EE retry requests never drop silently
+const sentMessageCache = new Map();
+function cacheSentMessage(msg) {
+  const id = msg?.key?.id;
+  if (!id || !msg?.message) return;
+  sentMessageCache.set(id, msg.message);
+  if (sentMessageCache.size > 400) {
+    const oldestKey = sentMessageCache.keys().next().value;
+    if (oldestKey) sentMessageCache.delete(oldestKey);
+  }
+}
+
 async function connectWhatsApp() {
   if (state.isShuttingDown) return;
   if (state.reconnectTimer) {
@@ -148,7 +160,7 @@ async function connectWhatsApp() {
 
     const { state: authState, saveCreds } = await usePostgresAuthState(pool, SESSION_ID);
     const { version } = await fetchLatestBaileysVersion().catch(() => ({
-      version: [2, 3000, 1015901307],
+      version: [2, 3000, 1025190524],
     }));
 
     const sock = makeWASocket({
@@ -159,6 +171,10 @@ async function connectWhatsApp() {
       auth: {
         creds: authState.creds,
         keys: makeCacheableSignalKeyStore(authState.keys, logger),
+      },
+      getMessage: async (key) => {
+        if (!key?.id) return undefined;
+        return sentMessageCache.get(key.id) || undefined;
       },
       markOnlineOnConnect: false,
       syncFullHistory: false,
@@ -173,6 +189,14 @@ async function connectWhatsApp() {
         await saveCreds();
       } catch (err) {
         console.error('Failed saving creds to Postgres:', err?.message || err);
+      }
+    });
+
+    sock.ev.on('messages.update', (updates) => {
+      for (const u of updates || []) {
+        if (u?.update?.status === 1) {
+          console.warn('WhatsApp delivery ack error for message:', u?.key?.id, u?.key?.remoteJid);
+        }
       }
     });
 
@@ -401,6 +425,43 @@ app.post('/pair-code', requireApiKey, async (req, res) => {
   }
 });
 
+async function deliverTextMessage(to, message) {
+  const probeJid = `${to}@s.whatsapp.net`;
+  let resolvedJid = probeJid;
+
+  try {
+    const results = await state.sock.onWhatsApp(probeJid);
+    const match = Array.isArray(results) ? results[0] : null;
+    if (match && match.exists === false) {
+      return { ok: false, status: 400, error: `الرقم (+${to}) غير مسجل في واتساب` };
+    }
+    if (match?.jid) {
+      resolvedJid = match.jid;
+    }
+  } catch (err) {
+    console.warn('onWhatsApp check skipped:', err?.message || err);
+  }
+
+  const isSelfNumber = Boolean(state.phone && to === state.phone);
+  const sent = await enqueueSend(async () => {
+    const out = await state.sock.sendMessage(resolvedJid, { text: message });
+    cacheSentMessage(out);
+    state.messagesSent += 1;
+    return out;
+  });
+
+  return {
+    ok: true,
+    to,
+    jid: resolvedJid,
+    messageId: sent?.key?.id || null,
+    isSelfNumber,
+    warning: isSelfNumber
+      ? 'تنبيه: الرقم المستلم هو نفس الرقم المربوط بالبوابة؛ جرب الإرسال إلى رقم واتساب آخر للتأكد من الوصول'
+      : undefined,
+  };
+}
+
 app.post('/send', requireApiKey, async (req, res) => {
   try {
     if (!state.sock || !state.connected) {
@@ -415,17 +476,18 @@ app.post('/send', requireApiKey, async (req, res) => {
       return res.status(400).json({ ok: false, error: 'نص الرسالة مطلوب ولا يتجاوز 2000 حرف' });
     }
 
-    const jid = `${to}@s.whatsapp.net`;
-    const result = await enqueueSend(async () => {
-      const sent = await state.sock.sendMessage(jid, { text: message });
-      state.messagesSent += 1;
-      return sent;
-    });
+    const out = await deliverTextMessage(to, message);
+    if (!out.ok) {
+      return res.status(out.status || 400).json({ ok: false, error: out.error });
+    }
 
     return res.json({
       ok: true,
-      to,
-      messageId: result?.key?.id || null,
+      to: out.to,
+      jid: out.jid,
+      messageId: out.messageId,
+      isSelfNumber: out.isSelfNumber,
+      warning: out.warning,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
@@ -441,18 +503,21 @@ app.post('/send-otp', requireApiKey, async (req, res) => {
     return res.status(400).json({ ok: false, error: 'بيانات التحقق غير مكتملة' });
   }
   const text = `رمز التحقق الخاص بك في ${appName}: *${code}*\nصالح لمدة 5 دقائق. لا تشاركه مع أي شخص.`;
-  req.body = { to, message: text };
   try {
     if (!state.sock || !state.connected) {
       return res.status(503).json({ ok: false, error: 'الواتساب غير متصل حالياً' });
     }
-    const jid = `${to}@s.whatsapp.net`;
-    const result = await enqueueSend(async () => {
-      const sent = await state.sock.sendMessage(jid, { text });
-      state.messagesSent += 1;
-      return sent;
+    const out = await deliverTextMessage(to, text);
+    if (!out.ok) {
+      return res.status(out.status || 400).json({ ok: false, error: out.error });
+    }
+    return res.json({
+      ok: true,
+      to: out.to,
+      jid: out.jid,
+      messageId: out.messageId,
+      warning: out.warning,
     });
-    return res.json({ ok: true, to, messageId: result?.key?.id || null });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err?.message || 'فشل إرسال كود التحقق' });
   }

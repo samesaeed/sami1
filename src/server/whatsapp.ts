@@ -181,7 +181,7 @@ export async function getWhatsAppGatewayStatus() {
 export async function sendWhatsAppMessage(params: {
   to: string;
   message: string;
-}): Promise<{ ok: true; to: string; messageId: string | null } | { ok: false; error: string }> {
+}): Promise<{ ok: true; to: string; messageId: string | null; warning?: string } | { ok: false; error: string }> {
   const cfg = getWhatsAppGatewayConfig();
   if (!cfg.enabled || !cfg.gatewayUrl || !cfg.apiKey) {
     return { ok: false, error: 'بوابة الواتساب غير مفعلة على السيرفر بعد' };
@@ -204,13 +204,18 @@ export async function sendWhatsAppMessage(params: {
         'X-API-Key': cfg.apiKey,
       },
       body: JSON.stringify({ to: cleanPhone, message: cleanMessage }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(12000),
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok || !data?.ok) {
       return { ok: false, error: data?.error || `فشل الإرسال (HTTP ${res.status})` };
     }
-    return { ok: true, to: cleanPhone, messageId: data?.messageId || null };
+    return {
+      ok: true,
+      to: cleanPhone,
+      messageId: data?.messageId || null,
+      warning: typeof data?.warning === 'string' ? data.warning : undefined,
+    };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'تعذر الاتصال ببوابة الواتساب' };
   }

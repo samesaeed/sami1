@@ -6672,6 +6672,7 @@ app.post('/api/admin/whatsapp/test', async (req: Request, res: Response) => {
     message: 'تم إرسال رسالة الواتساب بنجاح',
     to: outcome.to,
     messageId: outcome.messageId,
+    warning: outcome.warning,
   });
 });
 

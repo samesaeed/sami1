@@ -159,6 +159,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
   const [settingsSavedToast, setSettingsSavedToast] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  // WhatsApp Gateway State
+  const [waUrl, setWaUrl] = useState('');
+  const [waApiKey, setWaApiKey] = useState('');
+  const [waCountryCode, setWaCountryCode] = useState('967');
+  const [waEnabled, setWaEnabled] = useState(true);
+  const [waStatus, setWaStatus] = useState<{
+    configured?: boolean;
+    enabled?: boolean;
+    connected?: boolean;
+    status?: string;
+    phone?: string;
+    hasApiKey?: boolean;
+    messagesSent?: number;
+    lastError?: string | null;
+  } | null>(null);
+  const [savingWa, setSavingWa] = useState(false);
+  const [waToast, setWaToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [waTestPhone, setWaTestPhone] = useState('');
+  const [sendingWaTest, setSendingWaTest] = useState(false);
+
   const buildAuthHeaders = async (includeJson: boolean = true): Promise<Record<string, string>> => {
     const headers: Record<string, string> = {};
     if (includeJson) headers['Content-Type'] = 'application/json';
@@ -278,12 +298,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
     }
   };
 
+  const fetchWhatsAppStatus = async () => {
+    try {
+      const headers = await buildAuthHeaders(false);
+      const res = await fetch(`/api/admin/whatsapp/status?t=${Date.now()}`, { cache: 'no-store', headers });
+      const data = await res.json();
+      if (res.ok) {
+        setWaStatus(data);
+        if (data.gatewayUrl) setWaUrl((prev) => prev || data.gatewayUrl);
+        if (data.defaultCountryCode) setWaCountryCode(data.defaultCountryCode);
+        if (typeof data.enabled === 'boolean' && data.configured) setWaEnabled(data.enabled);
+      }
+    } catch {}
+  };
+
   useEffect(() => {
     fetchAdminData();
     fetchServerControl();
+    fetchWhatsAppStatus();
   }, []);
 
   useEffect(() => {
+    if (activeTab === 'settings') {
+      fetchWhatsAppStatus();
+    }
     if (activeTab === 'overrides') {
       fetchCatalogTopics();
       if (studioSubTab === 'channels') {
@@ -700,6 +738,74 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
       }
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSaveWhatsAppConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingWa(true);
+    setWaToast(null);
+    try {
+      const headers = await buildAuthHeaders(true);
+      const res = await fetch('/api/admin/whatsapp/config', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          enabled: waEnabled,
+          gatewayUrl: waUrl.trim(),
+          apiKey: waApiKey.trim() || undefined,
+          defaultCountryCode: waCountryCode.trim() || '967',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setWaStatus(data);
+        setWaApiKey('');
+        setWaToast({
+          type: data.connected ? 'ok' : 'err',
+          text: data.connected
+            ? `✅ تم ربط وتفعيل بوابة الواتساب بنجاح (+${data.phone || 'متصل'})`
+            : `تم حفظ الإعدادات، لكن حالة البوابة الآن: ${data.lastError || data.status || 'بانتظار الاتصال'}`,
+        });
+      } else {
+        setWaToast({ type: 'err', text: data.error || 'تعذر حفظ إعدادات بوابة الواتساب' });
+      }
+    } catch (err: any) {
+      setWaToast({ type: 'err', text: err?.message || 'حدث خطأ أثناء الاتصال بالسيرفر' });
+    } finally {
+      setSavingWa(false);
+    }
+  };
+
+  const handleSendWhatsAppTest = async () => {
+    if (!waTestPhone.trim()) {
+      setWaToast({ type: 'err', text: 'يرجى إدخال رقم هاتف للاختبار' });
+      return;
+    }
+    setSendingWaTest(true);
+    setWaToast(null);
+    try {
+      const headers = await buildAuthHeaders(true);
+      const res = await fetch('/api/admin/whatsapp/test', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ to: waTestPhone.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setWaToast({
+          type: data.warning ? 'err' : 'ok',
+          text: data.warning
+            ? `${data.warning} (تمت المحاولة إلى +${data.to})`
+            : `✅ تم إرسال رسالة الاختبار بنجاح إلى +${data.to}`,
+        });
+      } else {
+        setWaToast({ type: 'err', text: data.error || 'فشل إرسال رسالة الاختبار' });
+      }
+    } catch (err: any) {
+      setWaToast({ type: 'err', text: err?.message || 'تعذر إرسال رسالة الاختبار' });
+    } finally {
+      setSendingWaTest(false);
     }
   };
 
@@ -1514,7 +1620,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
 
         {/* TAB 3: SERVER SETTINGS & BRANDING */}
         {activeTab === 'settings' && (
-          <div className="max-w-2xl mx-auto bg-[#0f172a] border border-slate-800 rounded-2xl p-6 space-y-6 shadow-xl">
+          <div className="max-w-2xl mx-auto space-y-6">
+          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-6 space-y-6 shadow-xl">
             <div className="border-b border-slate-800/80 pb-4">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <Settings className="w-5 h-5 text-blue-400" />
@@ -1600,6 +1707,152 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* WhatsApp 24/7 Gateway Configuration Card */}
+          <div className="bg-[#0f172a] border border-emerald-500/30 rounded-2xl p-6 space-y-5 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-emerald-400" />
+                  <span>ربط بوابة الواتساب المستقلة (WhatsApp OTP 24/7)</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  اربط بوابة الواتساب الخارجية هنا ليتمكن التطبيق فوراً من إرسال رموز التحقق (OTP)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchWhatsAppStatus}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 self-start cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>فحص الحالة</span>
+              </button>
+            </div>
+
+            {waStatus && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between flex-wrap gap-2 ${
+                  waStatus.connected && waStatus.enabled
+                    ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                }`}
+              >
+                <span>
+                  {waStatus.connected && waStatus.enabled
+                    ? `متصل بالواتساب (+${waStatus.phone || ''}) — جاهز للإرسال`
+                    : waStatus.configured
+                    ? `الحالة: ${waStatus.lastError || waStatus.status || 'غير متصل'}`
+                    : 'غير مربوطة بعد — أدخل رابط البوابة ومفتاح الأمان بالأسفل'}
+                </span>
+                {typeof waStatus.messagesSent === 'number' && waStatus.configured && (
+                  <span className="text-[11px] opacity-80">الرسائل المرسلة: {waStatus.messagesSent}</span>
+                )}
+              </div>
+            )}
+
+            {waToast && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs font-bold ${
+                  waToast.type === 'ok'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-red-500/15 border-red-500/40 text-red-300'
+                }`}
+              >
+                {waToast.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveWhatsAppConfig} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  رابط بوابة الواتساب (Gateway URL)
+                </label>
+                <input
+                  type="url"
+                  value={waUrl}
+                  onChange={(e) => setWaUrl(e.target.value)}
+                  placeholder="https://whatsapp-gateway.ethiodeploy.app"
+                  dir="ltr"
+                  required
+                  className="w-full px-3.5 py-2.5 bg-[#070b12] border border-slate-700 rounded-xl text-xs font-mono text-white focus:outline-hidden focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    مفتاح الأمان (WA_API_KEY)
+                  </label>
+                  <input
+                    type="password"
+                    value={waApiKey}
+                    onChange={(e) => setWaApiKey(e.target.value)}
+                    placeholder={waStatus?.hasApiKey ? 'محفوظ (اتركه فارغاً للإبقاء عليه)' : 'أدخل كلمة سر البوابة'}
+                    dir="ltr"
+                    className="w-full px-3.5 py-2.5 bg-[#070b12] border border-slate-700 rounded-xl text-xs font-mono text-white focus:outline-hidden focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    رمز الدولة الافتراضي
+                  </label>
+                  <input
+                    type="text"
+                    value={waCountryCode}
+                    onChange={(e) => setWaCountryCode(e.target.value)}
+                    placeholder="967"
+                    dir="ltr"
+                    className="w-full px-3.5 py-2.5 bg-[#070b12] border border-slate-700 rounded-xl text-xs font-mono text-white focus:outline-hidden focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#070b12] border border-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={waEnabled}
+                  onChange={(e) => setWaEnabled(e.target.checked)}
+                  className="w-4 h-4 text-emerald-600 rounded bg-slate-900 border-slate-700 cursor-pointer"
+                />
+                <span className="text-xs font-bold text-white">تفعيل إرسال رموز التحقق عبر بوابة الواتساب</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingWa}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>{savingWa ? 'جاري الربط والتحقق...' : 'حفظ وتفعيل بوابة الواتساب'}</span>
+              </button>
+            </form>
+
+            <div className="pt-4 border-t border-slate-800/80 space-y-2.5">
+              <label className="block text-xs font-semibold text-slate-300">
+                تجربة الإرسال الفوري (أدخل رقم واتساب آخر غير الرقم المربوط بالبوابة)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={waTestPhone}
+                  onChange={(e) => setWaTestPhone(e.target.value)}
+                  placeholder="73xxxxxxx"
+                  dir="ltr"
+                  className="flex-1 px-3.5 py-2.5 bg-[#070b12] border border-slate-700 rounded-xl text-xs font-mono text-white focus:outline-hidden focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  disabled={sendingWaTest}
+                  onClick={handleSendWhatsAppTest}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-emerald-300 text-xs font-bold rounded-xl border border-emerald-500/30 cursor-pointer"
+                >
+                  {sendingWaTest ? 'جاري الإرسال...' : 'إرسال اختبار'}
+                </button>
+              </div>
+            </div>
+          </div>
           </div>
         )}
 
