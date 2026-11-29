@@ -13,8 +13,8 @@ RUN npm install --omit=dev
 COPY --chown=node:node . .
 
 ENV NODE_ENV=production
-ENV PORT=8080
+ENV PORT=7860
 
-EXPOSE 8080
+EXPOSE 7860
 
 CMD ["npm", "start"]

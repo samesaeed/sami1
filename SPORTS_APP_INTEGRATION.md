@@ -333,6 +333,18 @@ export async function loginWithGoogleToken(idToken: string) {
   return data;
 }
 
+export const sendWhatsAppOtp = (phone: string) =>
+  apiRequest<{ result: number; phone: string; expiresInSeconds: number }>('/api/app/whatsapp/send-otp', {
+    method: 'POST',
+    body: JSON.stringify({ phone }),
+  });
+
+export const verifyWhatsAppOtp = (phone: string, code: string) =>
+  apiRequest<{ result: number; verified: boolean; phone: string }>('/api/app/whatsapp/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({ phone, code }),
+  });
+
 // 2) جلب جدول المباريات لأي تاريخ (YYYY-MM-DD) مع نتائج 365Scores وقنوات البث
 export const fetchMatchesSchedule = (date?: string) =>
   apiRequest<any>(date ? `/api/app/matches?date=${encodeURIComponent(date)}` : '/api/app/matches');
@@ -462,6 +474,28 @@ class SportsServerApi {
     final data = jsonDecode(res.body);
     if (res.statusCode >= 400) throw Exception(data['error'] ?? 'فشل الدخول بجوجل');
     token = data['token'];
+    return data;
+  }
+
+  Future<Map<String, dynamic>> sendWhatsAppOtp(String phone) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/app/whatsapp/send-otp'),
+      headers: _headers,
+      body: jsonEncode({'phone': phone}),
+    );
+    final data = jsonDecode(res.body);
+    if (res.statusCode >= 400) throw Exception(data['error'] ?? 'فشل إرسال رمز التحقق');
+    return data;
+  }
+
+  Future<Map<String, dynamic>> verifyWhatsAppOtp(String phone, String code) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/app/whatsapp/verify-otp'),
+      headers: _headers,
+      body: jsonEncode({'phone': phone, 'code': code}),
+    );
+    final data = jsonDecode(res.body);
+    if (res.statusCode >= 400) throw Exception(data['error'] ?? 'رمز التحقق غير صحيح');
     return data;
   }
 
