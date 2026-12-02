@@ -36,10 +36,17 @@ import {
   ChevronDown,
   Edit3,
   SlidersHorizontal,
+  Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { SubscriberRecord, ContentOverride, ServerSettings } from './AdminDashboardModal';
 import { EditSubscriptionModal } from './EditSubscriptionModal.tsx';
+import {
+  DerbyAppControlTab,
+  type AppUserAdminItem,
+  type WhatsAppTemplateKey,
+  type WhatsAppAutoEventsState,
+} from './DerbyAppControlTab.tsx';
 
 interface AdminPanelProps {
   onBack: () => void;
@@ -50,12 +57,13 @@ interface AdminPanelProps {
 export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdated, onLogout }) => {
   const { user, signInWithGoogle, logout, getFreshToken } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'subs' | 'create' | 'settings' | 'overrides' | 'api' | 'diagnostics'>('subs');
+  const [activeTab, setActiveTab] = useState<'subs' | 'create' | 'app' | 'settings' | 'overrides' | 'api' | 'diagnostics'>('subs');
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'expired' | 'alerts'>('all');
 
   const [subscriptions, setSubscriptions] = useState<SubscriberRecord[]>([]);
+  const [appUsers, setAppUsers] = useState<AppUserAdminItem[]>([]);
   const [editingSubscription, setEditingSubscription] = useState<SubscriberRecord | null>(null);
   const [overrides, setOverrides] = useState<ContentOverride[]>([]);
   const [settings, setSettings] = useState<ServerSettings>({
@@ -178,6 +186,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
   const [waToast, setWaToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [waTestPhone, setWaTestPhone] = useState('');
   const [sendingWaTest, setSendingWaTest] = useState(false);
+  const [waTemplates, setWaTemplates] = useState<Record<WhatsAppTemplateKey, string>>({
+    signup: '',
+    reset_password: '',
+    welcome: '',
+    password_changed: '',
+    new_login: '',
+    match_reminder: '',
+    vip_activated: '',
+  });
+  const [waDefaultTemplates, setWaDefaultTemplates] = useState<Record<WhatsAppTemplateKey, string>>({
+    signup: '',
+    reset_password: '',
+    welcome: '',
+    password_changed: '',
+    new_login: '',
+    match_reminder: '',
+    vip_activated: '',
+  });
+  const [waAutoEvents, setWaAutoEvents] = useState<WhatsAppAutoEventsState>({
+    sendWelcomeOnRegister: true,
+    sendNewLoginAlert: true,
+    sendPasswordChangedAlert: true,
+    sendVipActivatedAlert: true,
+  });
 
   const buildAuthHeaders = async (includeJson: boolean = true): Promise<Record<string, string>> => {
     const headers: Record<string, string> = {};
@@ -291,6 +323,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
       if (data.settings) setSettings(data.settings);
       if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
       if (Array.isArray(data.overrides)) setOverrides(data.overrides);
+      if (Array.isArray(data.appUsers)) setAppUsers(data.appUsers);
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
@@ -308,6 +341,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
         if (data.gatewayUrl) setWaUrl((prev) => prev || data.gatewayUrl);
         if (data.defaultCountryCode) setWaCountryCode(data.defaultCountryCode);
         if (typeof data.enabled === 'boolean' && data.configured) setWaEnabled(data.enabled);
+        if (data.templates) setWaTemplates(data.templates);
+        if (data.defaultTemplates) setWaDefaultTemplates(data.defaultTemplates);
+        if (data.autoEvents) setWaAutoEvents(data.autoEvents);
       }
     } catch {}
   };
@@ -319,8 +355,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'settings') {
+    if (activeTab === 'settings' || activeTab === 'app') {
       fetchWhatsAppStatus();
+    }
+    if (activeTab === 'app') {
+      fetchAdminData();
     }
     if (activeTab === 'overrides') {
       fetchCatalogTopics();
@@ -1032,6 +1071,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
           </button>
 
           <button
+            onClick={() => setActiveTab('app')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'app'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-emerald-300 hover:text-white hover:bg-emerald-950/50 border border-emerald-500/20'
+            }`}
+          >
+            <Smartphone className="w-4 h-4" />
+            <span>لوحة تحكم التطبيق ({appUsers.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('settings')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === 'settings'
@@ -1053,7 +1104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>
-              إدارة المحتوى والسيرفرات الشاملة ({overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__').length})
+              إدارة المحتوى والسيرفرات الشاملة ({overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__' && o.itemId !== '__SYS_WA_CONFIG__').length})
             </span>
           </button>
 
@@ -1944,7 +1995,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
                   <Edit3 className="w-4 h-4" />
                   <span>
                     📋 المحجوبات والتعديلات النشطة (
-                    {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__').length})
+                    {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__' && o.itemId !== '__SYS_WA_CONFIG__').length})
                   </span>
                 </button>
               </div>
@@ -2800,10 +2851,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
                 <div className="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
                   <h3 className="text-xs font-bold text-white">
                     جميع القنوات والباقات والأفلام المحجوبة أو المعدلة حالياً (
-                    {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__').length})
+                    {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__' && o.itemId !== '__SYS_WA_CONFIG__').length})
                   </h3>
                 </div>
-                {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__').length === 0 ? (
+                {overrides.filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__' && o.itemId !== '__SYS_WA_CONFIG__').length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-500">
                     لا توجد عناصر محجوبة أو معدلة حالياً.
                   </div>
@@ -2821,7 +2872,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBack, onSettingsUpdate
                       </thead>
                       <tbody className="divide-y divide-slate-800">
                         {overrides
-                          .filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__')
+                          .filter((o) => o.itemId !== '__SYS_SERVER_CONFIG__' && o.itemId !== '__SYS_WA_CONFIG__')
                           .map((ov) => (
                             <tr key={ov.itemId} className="hover:bg-slate-800/40">
                               <td className="py-2.5 px-4">
@@ -3166,6 +3217,29 @@ Body: { "code": "NET-XXXX" }`}
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB: DERBY LIVE APP CONTROL PANEL */}
+        {activeTab === 'app' && (
+          <DerbyAppControlTab
+            appUsers={appUsers}
+            waStatus={waStatus}
+            templates={waTemplates}
+            defaultTemplates={waDefaultTemplates}
+            autoEvents={waAutoEvents}
+            settings={settings}
+            onChangeTemplates={setWaTemplates}
+            onChangeAutoEvents={setWaAutoEvents}
+            onChangeSettings={setSettings}
+            onSaveSettings={handleSaveSettings}
+            savingSettings={savingSettings}
+            settingsSavedToast={settingsSavedToast}
+            buildAuthHeaders={buildAuthHeaders}
+            onRefreshAll={async () => {
+              await Promise.all([fetchAdminData(), fetchWhatsAppStatus()]);
+            }}
+            serverOrigin={serverOrigin}
+          />
         )}
 
         {/* TAB 6: SERVER DIAGNOSTICS & STABILITY */}

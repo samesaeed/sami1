@@ -27,16 +27,18 @@ Authorization: Bearer <TOKEN_IF_LOGGED_IN>
 - **Request Body:**
 ```json
 {
-  "phone": "770000000"
+  "phone": "770000000",
+  "type": "signup"
 }
 ```
-*(يقبل الرقم بصيغة محلية مثل `770000000` أو `0770000000` أو دولية مثل `967770000000` — يضيف السيرفر `967` تلقائياً).*
+*(المعامل `type` اختياري: `"signup"` لتفعيل الحساب الجديد وهو الافتراضي، أو `"reset_password"` لاستعادة كلمة المرور — يختار السيرفر القالب المناسب تلقائياً. يقبل الرقم بالصيغة المحلية أو الدولية).*
 
 - **Success Response (`200 OK`):**
 ```json
 {
   "result": 0,
   "phone": "967770000000",
+  "type": "signup",
   "expiresInSeconds": 300,
   "message": "تم إرسال رمز التحقق عبر واتساب بنجاح"
 }
@@ -61,6 +63,8 @@ Authorization: Bearer <TOKEN_IF_LOGGED_IN>
   "result": 0,
   "verified": true,
   "phone": "967770000000",
+  "type": "signup",
+  "resetToken": "wrst_...",
   "message": "تم التحقق من رقم الواتساب بنجاح"
 }
 ```
@@ -68,8 +72,18 @@ Authorization: Bearer <TOKEN_IF_LOGGED_IN>
   - `400`: رمز التحقق غير صحيح أو منتهي الصلاحية (الصلاحية 5 دقائق).
   - `429`: تم تجاوز عدد المحاولات الخاطئة (5 محاولات).
 
-### ج) آلية الربط المطلوبة في شاشة التسجيل / تأكيد الرقم:
-1. عندما يُدخل المستخدم رقم الجوال ويضغط **"إرسال رمز عبر واتساب"**: استدعِ `POST /api/app/whatsapp/send-otp`.
+### ج) استعادة كلمة المرور عبر الواتساب
+- **الخطوة 1:** استدعِ `POST /api/app/whatsapp/send-otp` مع `{ "phone": "...", "type": "reset_password" }`.
+- **الخطوة 2:** إما إرسال `{ phone, code, newPassword }` مباشرة إلى `POST /api/app/whatsapp/reset-password`، أو التحقق أولاً عبر `verify-otp` ثم إرسال `{ phone, resetToken, newPassword }`.
+- **Endpoint:** `POST /api/app/whatsapp/reset-password`
+- **Success Response (`200 OK`):** يرجع `{ "result": 0, "message": "تم تغيير كلمة المرور بنجاح" }` ويرسل السيرفر رسالة تأكيد الأمان (`password_changed`) تلقائياً.
+
+### د) تذكير المباراة وتنبيهات السيرفر التلقائية
+- **تذكير مباراة (للمستخدم المسجل):** `POST /api/app/whatsapp/match-reminder` (يتطلب `Authorization: Bearer <token>`) ويرسل `{ "homeTeam": "...", "awayTeam": "...", "league": "..." }`.
+- **تلقائياً من السيرفر:** يرسل السيرفر رسالة الترحيب (`welcome`) عند التسجيل برقم هاتف، وتنبيه الأمان (`new_login`) عند الدخول من `deviceId` جديد، ورسالة `vip_activated` عند ترقية الباقة من لوحة التحكم.
+
+### هـ) آلية الربط المطلوبة في شاشة التسجيل / تأكيد الرقم:
+1. عندما يُدخل المستخدم رقم الجوال ويضغط **"إرسال رمز عبر واتساب"**: استدعِ `POST /api/app/whatsapp/send-otp` مع `type: "signup"` (أو `"reset_password"` في شاشة نسيت كلمة المرور).
 2. عند نجاح الطلب (`result === 0`)، أظهر حقل إدخال من **6 أرقام** + عداد تنازلي (`expiresInSeconds = 300` ثانية) وزر **"إعادة الإرسال"** (يتفعل بعد 60 ثانية).
 3. عند ضغط **"تحقق"**: استدعِ `POST /api/app/whatsapp/verify-otp`.
 4. عند عودة `verified: true`، أكمل تسجيل المستخدم عبر `POST /api/app/register` (بإرسال `phone` الموثق العائد من السيرفر).
@@ -101,16 +115,32 @@ async function postAppApi<T>(path: string, body: Record<string, any>, token?: st
   return data;
 }
 
-export const sendWhatsAppOtp = (phone: string) =>
-  postAppApi<{ result: number; phone: string; expiresInSeconds: number; message: string }>(
+export const sendWhatsAppOtp = (phone: string, type: 'signup' | 'reset_password' = 'signup') =>
+  postAppApi<{ result: number; phone: string; type: string; expiresInSeconds: number; message: string }>(
     '/api/app/whatsapp/send-otp',
-    { phone }
+    { phone, type }
   );
 
 export const verifyWhatsAppOtp = (phone: string, code: string) =>
-  postAppApi<{ result: number; verified: boolean; phone: string; message: string }>(
+  postAppApi<{ result: number; verified: boolean; phone: string; resetToken: string; message: string }>(
     '/api/app/whatsapp/verify-otp',
     { phone, code }
+  );
+
+export const resetPasswordWithWhatsApp = (phone: string, newPassword: string, proof: { code?: string; resetToken?: string }) =>
+  postAppApi<{ result: number; message: string }>(
+    '/api/app/whatsapp/reset-password',
+    { phone, newPassword, ...proof }
+  );
+
+export const sendMatchReminderWhatsApp = (
+  token: string,
+  match: { homeTeam: string; awayTeam: string; league: string }
+) =>
+  postAppApi<{ result: number; message: string }>(
+    '/api/app/whatsapp/match-reminder',
+    match,
+    token
   );
 ```
 

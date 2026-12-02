@@ -7,7 +7,13 @@ import {
   inMemoryPersistence,
   browserPopupRedirectResolver,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import {
+  Firestore,
+  initializeFirestore,
+  getFirestore,
+  doc,
+  getDocFromServer,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Clean up any stale cached Firebase Auth tokens in IndexedDB / Web Storage
@@ -48,7 +54,18 @@ try {
   authInstance = getAuth(app);
 }
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+let firestoreInstance: Firestore;
+try {
+  firestoreInstance = initializeFirestore(
+    app,
+    { experimentalForceLongPolling: true },
+    firebaseConfig.firestoreDatabaseId
+  );
+} catch {
+  firestoreInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+}
+
+export const db = firestoreInstance;
 export const auth = authInstance;
 export const googleAuthProvider = new GoogleAuthProvider();
 
@@ -87,15 +104,18 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Test connection on boot (client-side only)
-if (typeof window !== 'undefined') {
-  import('firebase/firestore').then(({ doc, getDocFromServer }) => {
-    getDocFromServer(doc(db, 'test', 'connection')).catch((error) => {
-      if (error instanceof Error && error.message.includes('the client is offline')) {
-        console.error('Please check your Firebase configuration.');
-      }
-    });
-  }).catch(() => {});
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
 }
 
+// Test connection on boot (client-side only)
+if (typeof window !== 'undefined') {
+  void testConnection();
+}
 

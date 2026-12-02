@@ -1,8 +1,9 @@
 import { BufferJSON, initAuthCreds, proto } from '@whiskeysockets/baileys';
 
 /**
- * Stores all Baileys WhatsApp credentials and Signal keys inside PostgreSQL (Neon.tech)
- * so Render container restarts never wipe the WhatsApp login session.
+ * Stores all Baileys WhatsApp credentials, Signal keys, and recent sent messages
+ * inside PostgreSQL (Neon.tech) so container restarts never wipe the WhatsApp session
+ * or break E2EE retry decryption ("Waiting for this message").
  */
 export async function usePostgresAuthState(pool, sessionId = 'default') {
   await pool.query(`
@@ -15,9 +16,19 @@ export async function usePostgresAuthState(pool, sessionId = 'default') {
     );
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_sent_messages (
+      session_id TEXT NOT NULL,
+      message_id TEXT NOT NULL,
+      message_json TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (session_id, message_id)
+    );
+  `);
+
   const memoryCache = new Map();
 
-  // Preload all existing keys for this session in one query
+  // Preload all existing auth/session keys for this session in one query
   const existingRows = await pool.query(
     'SELECT key_id, value_json FROM wa_auth_state WHERE session_id = $1',
     [sessionId]
@@ -97,6 +108,57 @@ export async function usePostgresAuthState(pool, sessionId = 'default') {
   };
 }
 
+export async function saveSentMessageToDb(pool, sessionId, messageId, messageObj) {
+  if (!messageId || !messageObj) return;
+  try {
+    const serialized = JSON.stringify(messageObj, BufferJSON.replacer);
+    await pool.query(
+      `
+      INSERT INTO wa_sent_messages (session_id, message_id, message_json, created_at)
+      VALUES ($1, $2, $3, NOW())
+      ON CONFLICT (session_id, message_id)
+      DO UPDATE SET message_json = EXCLUDED.message_json, created_at = NOW()
+      `,
+      [sessionId, messageId, serialized]
+    );
+    // Keep table compact (delete cached payloads older than 7 days)
+    await pool
+      .query(
+        "DELETE FROM wa_sent_messages WHERE session_id = $1 AND created_at < NOW() - INTERVAL '7 days'",
+        [sessionId]
+      )
+      .catch(() => {});
+  } catch (err) {
+    console.warn('saveSentMessageToDb warning:', err?.message || err);
+  }
+}
+
+export async function getSentMessageFromDb(pool, sessionId, messageId) {
+  if (!messageId) return undefined;
+  try {
+    const res = await pool.query(
+      'SELECT message_json FROM wa_sent_messages WHERE session_id = $1 AND message_id = $2 LIMIT 1',
+      [sessionId, messageId]
+    );
+    const row = res.rows?.[0];
+    if (!row?.message_json) return undefined;
+    const parsed = JSON.parse(row.message_json, BufferJSON.reviver);
+    return parsed ? proto.Message.fromObject(parsed) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function clearSignalSessions(pool, sessionId = 'default') {
+  await pool.query(
+    `DELETE FROM wa_auth_state
+     WHERE session_id = $1
+       AND (key_id LIKE 'session-%' OR key_id LIKE 'sender-key-%')`,
+    [sessionId]
+  );
+}
+
 export async function clearPostgresAuthState(pool, sessionId = 'default') {
   await pool.query('DELETE FROM wa_auth_state WHERE session_id = $1', [sessionId]);
+  await pool.query('DELETE FROM wa_sent_messages WHERE session_id = $1', [sessionId]).catch(() => {});
 }

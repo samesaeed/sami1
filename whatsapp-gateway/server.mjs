@@ -8,8 +8,15 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
+  proto,
 } from '@whiskeysockets/baileys';
-import { clearPostgresAuthState, usePostgresAuthState } from './authStore.mjs';
+import {
+  clearPostgresAuthState,
+  clearSignalSessions,
+  getSentMessageFromDb,
+  saveSentMessageToDb,
+  usePostgresAuthState,
+} from './authStore.mjs';
 
 const { Pool } = pg;
 
@@ -135,7 +142,38 @@ function enqueueSend(taskFn) {
   return run;
 }
 
-// Bounded cache of recently sent messages so WhatsApp E2EE retry requests never drop silently
+// Bounded CacheStore for Baileys msgRetryCounterCache (prevents E2EE retry loops/stalls)
+function createRetryCacheStore(ttlMs = 30 * 60_000, maxEntries = 2000) {
+  const store = new Map();
+  return {
+    get(key) {
+      const entry = store.get(key);
+      if (!entry) return undefined;
+      if (Date.now() > entry.expiresAt) {
+        store.delete(key);
+        return undefined;
+      }
+      return entry.value;
+    },
+    set(key, value) {
+      store.set(key, { value, expiresAt: Date.now() + ttlMs });
+      if (store.size > maxEntries) {
+        const oldestKey = store.keys().next().value;
+        if (oldestKey) store.delete(oldestKey);
+      }
+    },
+    del(key) {
+      store.delete(key);
+    },
+    flushAll() {
+      store.clear();
+    },
+  };
+}
+
+const msgRetryCounterCache = createRetryCacheStore();
+
+// Dual RAM + Neon PostgreSQL cache of sent messages so WhatsApp E2EE retry requests never fail
 const sentMessageCache = new Map();
 function cacheSentMessage(msg) {
   const id = msg?.key?.id;
@@ -145,6 +183,25 @@ function cacheSentMessage(msg) {
     const oldestKey = sentMessageCache.keys().next().value;
     if (oldestKey) sentMessageCache.delete(oldestKey);
   }
+  void saveSentMessageToDb(pool, SESSION_ID, id, msg.message);
+}
+
+async function resolveCachedMessage(key) {
+  if (!key?.id) return undefined;
+  const mem = sentMessageCache.get(key.id);
+  if (mem) {
+    try {
+      return proto.Message.fromObject(mem);
+    } catch {
+      return mem;
+    }
+  }
+  const fromDb = await getSentMessageFromDb(pool, SESSION_ID, key.id);
+  if (fromDb) {
+    sentMessageCache.set(key.id, fromDb);
+    return fromDb;
+  }
+  return undefined;
 }
 
 async function connectWhatsApp() {
@@ -172,12 +229,13 @@ async function connectWhatsApp() {
         creds: authState.creds,
         keys: makeCacheableSignalKeyStore(authState.keys, logger),
       },
-      getMessage: async (key) => {
-        if (!key?.id) return undefined;
-        return sentMessageCache.get(key.id) || undefined;
-      },
+      msgRetryCounterCache,
+      retryRequestDelayMs: 500,
+      defaultQueryTimeoutMs: 60_000,
+      getMessage: async (key) => resolveCachedMessage(key),
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      generateHighQualityLinkPreview: false,
       connectTimeoutMs: 30_000,
       keepAliveIntervalMs: 25_000,
     });
@@ -189,6 +247,14 @@ async function connectWhatsApp() {
         await saveCreds();
       } catch (err) {
         console.error('Failed saving creds to Postgres:', err?.message || err);
+      }
+    });
+
+    sock.ev.on('messages.upsert', ({ messages }) => {
+      for (const m of messages || []) {
+        if (m?.key?.fromMe && m?.key?.id && m?.message) {
+          cacheSentMessage(m);
+        }
       }
     });
 
@@ -339,7 +405,7 @@ app.get('/qr', requireApiKey, (req, res) => {
 <body>
   <div class="card">
     <h1>بوابة الواتساب الدائمة 24/7</h1>
-    <p>الجلسة محفوظة في قاعدة Neon PostgreSQL ولن تضيع عند إعادة تشغيل Render.</p>
+    <p>الجلسة ومفاتيح التشفير محفوظة في قاعدة Neon PostgreSQL الدائمة.</p>
     <div id="statusBadge" class="badge wait">جاري التحميل...</div>
     <div id="qrArea"></div>
     <div id="pairSection" class="divider">
@@ -348,6 +414,7 @@ app.get('/qr', requireApiKey, (req, res) => {
       <button onclick="requestPairCode()">توليد كود الربط</button>
       <div id="pairResult" class="code-box"></div>
     </div>
+    <button id="refreshSessionsBtn" style="display:none;background:#f59e0b;color:#111827;margin-top:10px" onclick="clearSessions()">تجديد مفاتيح التشفير (حل تعليق الرسائل)</button>
     <button id="logoutBtn" class="danger" style="display:none" onclick="doLogout()">فصل الرقم الحالي</button>
   </div>
   <script>
@@ -359,24 +426,28 @@ app.get('/qr', requireApiKey, (req, res) => {
         const badge = document.getElementById('statusBadge');
         const qrArea = document.getElementById('qrArea');
         const pairSec = document.getElementById('pairSection');
+        const refreshSessionsBtn = document.getElementById('refreshSessionsBtn');
         const logoutBtn = document.getElementById('logoutBtn');
         if (d.connected) {
           badge.className = 'badge ok';
           badge.textContent = 'متصل بالواتساب: +' + (d.phone || '');
           qrArea.innerHTML = '<p style="color:#34d399;font-weight:700;">الواتساب متصل ويعمل 24 ساعة بنجاح</p>';
           pairSec.style.display = 'none';
+          refreshSessionsBtn.style.display = 'block';
           logoutBtn.style.display = 'block';
         } else if (d.qrDataUrl) {
           badge.className = 'badge wait';
           badge.textContent = 'امسح الكود من واتساب -> الأجهزة المرتبطة';
           qrArea.innerHTML = '<div class="qr-box"><img src="' + d.qrDataUrl + '" alt="QR" /></div>';
           pairSec.style.display = 'block';
+          refreshSessionsBtn.style.display = 'none';
           logoutBtn.style.display = 'none';
         } else {
           badge.className = 'badge wait';
           badge.textContent = 'الحالة: ' + (d.status || 'connecting');
           qrArea.innerHTML = d.lastError ? '<p style="color:#f87171;">' + d.lastError + '</p>' : '';
           pairSec.style.display = 'block';
+          refreshSessionsBtn.style.display = 'none';
           logoutBtn.style.display = 'none';
         }
       } catch {}
@@ -393,6 +464,13 @@ app.get('/qr', requireApiKey, (req, res) => {
       const d = await res.json();
       box.style.display = 'block';
       box.textContent = d.code || d.error || 'خطأ';
+    }
+    async function clearSessions() {
+      const btn = document.getElementById('refreshSessionsBtn');
+      btn.textContent = 'جاري تجديد مفاتيح التشفير...';
+      await fetch('/clear-sessions', { method: 'POST', headers: { 'X-API-Key': decodeURIComponent(key) } });
+      btn.textContent = 'تم التجديد! أعد إرسال رسالة الآن';
+      setTimeout(refresh, 1500);
     }
     async function doLogout() {
       await fetch('/logout', { method: 'POST', headers: { 'X-API-Key': decodeURIComponent(key) } });
@@ -444,6 +522,9 @@ async function deliverTextMessage(to, message) {
 
   const isSelfNumber = Boolean(state.phone && to === state.phone);
   const sent = await enqueueSend(async () => {
+    if (typeof state.sock.assertSessions === 'function') {
+      await state.sock.assertSessions([resolvedJid], false).catch(() => {});
+    }
     const out = await state.sock.sendMessage(resolvedJid, { text: message });
     cacheSentMessage(out);
     state.messagesSent += 1;
@@ -523,12 +604,31 @@ app.post('/send-otp', requireApiKey, async (req, res) => {
   }
 });
 
+app.post('/clear-sessions', requireApiKey, async (_req, res) => {
+  try {
+    await clearSignalSessions(pool, SESSION_ID);
+    msgRetryCounterCache.flushAll();
+    if (state.sock) {
+      try {
+        state.sock.end(new Error('Refresh Signal sessions'));
+      } catch {}
+    }
+    state.connected = false;
+    state.status = 'connecting';
+    setTimeout(connectWhatsApp, 1000);
+    res.json({ ok: true, message: 'تم تجديد مفاتيح التشفير بنجاح دون فصل الرقم' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'تعذر تجديد مفاتيح التشفير' });
+  }
+});
+
 app.post('/logout', requireApiKey, async (_req, res) => {
   try {
     if (state.sock) {
       await state.sock.logout().catch(() => {});
     }
     await clearPostgresAuthState(pool, SESSION_ID);
+    msgRetryCounterCache.flushAll();
     state.connected = false;
     state.phone = '';
     state.status = 'logged_out';

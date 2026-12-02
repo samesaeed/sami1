@@ -14,6 +14,7 @@ try {
 import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import { getOrCreateUser } from './src/db/users.ts';
+import { ensurePostgresSchema } from './src/db/index.ts';
 import {
   fetchAllSubscriptionsFromDb,
   fetchSubscriptionByCodeFromDb,
@@ -147,6 +148,8 @@ import {
   updateAppUserFavorites,
   listAllAppUsers,
   updateAppUserAdmin,
+  findAppUserById,
+  resetAppUserPasswordByPhone,
   deleteAppUserById,
   checkLoginRateLimit,
   recordLoginFailure,
@@ -156,13 +159,21 @@ import {
   settlePredictionsWithGames,
   getUserPredictions,
   getPredictionsLeaderboard,
+  syncAppUsersAndPredictionsFromDb,
 } from './src/server/appUsers.ts';
 import {
+  getWhatsAppGatewayConfig,
   getWhatsAppGatewayStatus,
   saveWhatsAppGatewayConfig,
+  persistWhatsAppGatewayConfigToCloud,
+  syncWhatsAppConfigFromCloud,
   sendWhatsAppMessage,
+  sendTemplatedWhatsAppMessage,
   requestWhatsAppOtp,
   verifyWhatsAppOtp,
+  consumeResetPasswordVerification,
+  DEFAULT_WHATSAPP_TEMPLATES,
+  type WhatsAppTemplateKey,
 } from './src/server/whatsapp.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -650,6 +661,9 @@ app.get('/api/server-status', async (_req: Request, res: Response) => {
   const activeCount = serverDb.subscriptions.filter(
     (s) => s.status === 'active' && new Date(s.expiresAt).getTime() > now
   ).length;
+  const publicOverrides = Object.fromEntries(
+    Object.entries(serverDb.overrides).filter(([k]) => k !== '__SYS_WA_CONFIG__')
+  );
   res.json({
     result: 0,
     settings: {
@@ -662,10 +676,10 @@ app.get('/api/server-status', async (_req: Request, res: Response) => {
     stats: {
       totalSubscribers: serverDb.subscriptions.length,
       activeSubscribers: activeCount,
-      totalOverrides: Object.keys(serverDb.overrides).length,
+      totalOverrides: Object.keys(publicOverrides).length,
     },
     subscriptions: serverDb.subscriptions.map(enrichSubscriptionForAdmin),
-    overrides: serverDb.overrides,
+    overrides: publicOverrides,
   });
 });
 
@@ -830,12 +844,16 @@ app.get('/api/admin/data', async (req: Request, res: Response) => {
     return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بالوصول لبيانات الإدارة' });
   }
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  await syncServerDbFromPostgres(true);
+  await Promise.all([
+    syncServerDbFromPostgres(true),
+    syncAppUsersAndPredictionsFromDb(true),
+    syncWhatsAppConfigFromCloud(false),
+  ]);
   res.json({
     result: 0,
     settings: serverDb.settings,
     subscriptions: serverDb.subscriptions.map(enrichSubscriptionForAdmin),
-    overrides: Object.values(serverDb.overrides),
+    overrides: Object.values(serverDb.overrides).filter((ov) => ov.itemId !== '__SYS_WA_CONFIG__'),
     appUsers: listAllAppUsers(),
   });
 });
@@ -846,6 +864,7 @@ app.get('/api/admin/app-users', async (req: Request, res: Response) => {
   if (!authCheck.authorized) {
     return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بالوصول لقائمة المستخدمين' });
   }
+  await syncAppUsersAndPredictionsFromDb(false);
   const users = listAllAppUsers();
   res.json({ result: 0, users, total: users.length });
 });
@@ -855,14 +874,85 @@ app.post('/api/admin/app-users/:id/status', async (req: Request, res: Response) 
   if (!authCheck.authorized) {
     return res.status(401).json({ error: authCheck.reason || 'غير مصرح لك بتعديل المستخدمين' });
   }
-  const updated = updateAppUserAdmin(String(req.params.id || ''), {
+  const userId = String(req.params.id || '');
+  const updated = updateAppUserAdmin(userId, {
     status: req.body?.status,
     planName: req.body?.planName,
   });
   if (!updated) {
     return res.status(404).json({ result: 1, error: 'المستخدم غير موجود' });
   }
-  res.json({ result: 0, user: updated });
+
+  let whatsappNotice: { sent: boolean; error?: string } | undefined;
+  const shouldNotifyVip = Boolean(req.body?.notifyVipWhatsApp);
+  const cfg = getWhatsAppGatewayConfig();
+  if (shouldNotifyVip && updated.phone && cfg.enabled && cfg.autoEvents?.sendVipActivatedAlert !== false) {
+    const expiryDate =
+      String(req.body?.expiryDate || '').trim() ||
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('ar-YE');
+    const waRes = await sendTemplatedWhatsAppMessage({
+      to: updated.phone,
+      templateKey: 'vip_activated',
+      vars: {
+        name: updated.name,
+        planName: updated.planName,
+        expiryDate,
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+      },
+    });
+    whatsappNotice = waRes.ok ? { sent: true } : { sent: false, error: waRes.error };
+  }
+
+  res.json({ result: 0, user: updated, whatsappNotice });
+});
+
+app.post('/api/admin/app-users/:id/notify', async (req: Request, res: Response) => {
+  const authCheck = await verifyAdminAccess(req);
+  if (!authCheck.authorized) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بإرسال إشعارات' });
+  }
+  const targetUser = findAppUserById(String(req.params.id || ''));
+  if (!targetUser) {
+    return res.status(404).json({ result: -1, error: 'المستخدم غير موجود' });
+  }
+  const toPhone = String(req.body?.phone || targetUser.phone || '').trim();
+  if (!toPhone) {
+    return res.status(400).json({ result: -1, error: 'هذا المستخدم لا يملك رقم واتساب مسجلاً' });
+  }
+
+  const templateKey = String(req.body?.templateKey || '').trim() as WhatsAppTemplateKey;
+  const customMessage = String(req.body?.message || '').trim();
+
+  let outcome;
+  if (templateKey && templateKey in DEFAULT_WHATSAPP_TEMPLATES) {
+    outcome = await sendTemplatedWhatsAppMessage({
+      to: toPhone,
+      templateKey,
+      vars: {
+        name: targetUser.name,
+        planName: req.body?.planName || targetUser.planName,
+        expiryDate: req.body?.expiryDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('ar-YE'),
+        time: new Date().toLocaleString('ar-YE'),
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+        ...(req.body?.vars && typeof req.body.vars === 'object' ? req.body.vars : {}),
+      },
+    });
+  } else if (customMessage) {
+    outcome = await sendWhatsAppMessage({ to: toPhone, message: customMessage });
+  } else {
+    return res.status(400).json({ result: -1, error: 'يرجى تحديد قالب أو نص رسالة للإرسال' });
+  }
+
+  if (outcome.ok === false) {
+    return res.status(400).json({ result: -1, error: outcome.error });
+  }
+  return res.json({
+    result: 0,
+    to: outcome.to,
+    messageId: outcome.messageId,
+    warning: outcome.warning,
+    message: 'تم إرسال رسالة الواتساب للمستخدم بنجاح',
+  });
 });
 
 app.delete('/api/admin/app-users/:id', async (req: Request, res: Response) => {
@@ -1479,7 +1569,13 @@ app.get('/api/admin/content-catalog', async (req: Request, res: Response) => {
       );
 
       const customTopics = Object.values(serverDb.overrides)
-        .filter((ov) => ov.isCustom && ov.itemType === 'topic' && ov.itemId !== '__SYS_SERVER_CONFIG__')
+        .filter(
+          (ov) =>
+            ov.isCustom &&
+            ov.itemType === 'topic' &&
+            ov.itemId !== '__SYS_SERVER_CONFIG__' &&
+            ov.itemId !== '__SYS_WA_CONFIG__'
+        )
         .map((ov) =>
           enrichWithOverrideState(
             {
@@ -1822,7 +1918,14 @@ app.get('/api/topics', async (req: Request, res: Response) => {
             );
 
     const customTopics = Object.values(serverDb.overrides)
-      .filter((ov) => ov.isCustom && ov.itemType === 'topic' && !ov.hidden && ov.itemId !== '__SYS_SERVER_CONFIG__')
+      .filter(
+        (ov) =>
+          ov.isCustom &&
+          ov.itemType === 'topic' &&
+          !ov.hidden &&
+          ov.itemId !== '__SYS_SERVER_CONFIG__' &&
+          ov.itemId !== '__SYS_WA_CONFIG__'
+      )
       .map((ov) =>
         applyOverrideToItem({
           id: ov.itemId,
@@ -5784,7 +5887,7 @@ function absolutizeApiImage(baseUrl: string, imgUrl: any): string {
 }
 
 // 1. Manual User Registration (No Firebase / No Supabase)
-app.post('/api/app/register', (req: Request, res: Response) => {
+app.post('/api/app/register', async (req: Request, res: Response) => {
   const ip = getClientIp(req);
   const limitCheck = checkLoginRateLimit(ip);
   if (!limitCheck.allowed) {
@@ -5794,6 +5897,7 @@ app.post('/api/app/register', (req: Request, res: Response) => {
     });
   }
 
+  await Promise.all([syncAppUsersAndPredictionsFromDb(false), syncWhatsAppConfigFromCloud(false)]);
   const outcome = registerManualAppUser({
     name: req.body?.name,
     email: req.body?.email,
@@ -5807,6 +5911,20 @@ app.post('/api/app/register', (req: Request, res: Response) => {
   }
 
   clearLoginFailures(ip);
+
+  // Best-effort automatic Welcome WhatsApp message on new phone registration
+  const waCfg = getWhatsAppGatewayConfig();
+  if (outcome.user.phone && waCfg.enabled && waCfg.autoEvents?.sendWelcomeOnRegister !== false) {
+    void sendTemplatedWhatsAppMessage({
+      to: outcome.user.phone,
+      templateKey: 'welcome',
+      vars: {
+        name: outcome.user.name,
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+      },
+    }).catch(() => {});
+  }
+
   return res.status(201).json({
     result: 0,
     token: outcome.token,
@@ -5816,7 +5934,7 @@ app.post('/api/app/register', (req: Request, res: Response) => {
 });
 
 // 2. Manual User Login
-app.post('/api/app/login', (req: Request, res: Response) => {
+app.post('/api/app/login', async (req: Request, res: Response) => {
   const ip = getClientIp(req);
   const limitCheck = checkLoginRateLimit(ip);
   if (!limitCheck.allowed) {
@@ -5826,6 +5944,7 @@ app.post('/api/app/login', (req: Request, res: Response) => {
     });
   }
 
+  await Promise.all([syncAppUsersAndPredictionsFromDb(false), syncWhatsAppConfigFromCloud(false)]);
   const identifier = String(req.body?.identifier || req.body?.email || req.body?.phone || '').trim();
   const outcome = loginManualAppUser({
     identifier,
@@ -5839,6 +5958,32 @@ app.post('/api/app/login', (req: Request, res: Response) => {
   }
 
   clearLoginFailures(ip);
+
+  // Best-effort automatic Security Alert on login from a new device
+  const waCfg = getWhatsAppGatewayConfig();
+  if (
+    outcome.isNewDevice &&
+    outcome.user.phone &&
+    waCfg.enabled &&
+    waCfg.autoEvents?.sendNewLoginAlert !== false
+  ) {
+    void sendTemplatedWhatsAppMessage({
+      to: outcome.user.phone,
+      templateKey: 'new_login',
+      vars: {
+        name: outcome.user.name,
+        time: new Date().toLocaleString('ar-YE', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+      },
+    }).catch(() => {});
+  }
+
   return res.json({
     result: 0,
     token: outcome.token,
@@ -5849,6 +5994,7 @@ app.post('/api/app/login', (req: Request, res: Response) => {
 
 // 3. Google Sign-In WITHOUT Firebase (verifies Google idToken/accessToken directly with Google)
 app.post('/api/app/auth/google', async (req: Request, res: Response) => {
+  await syncAppUsersAndPredictionsFromDb(false);
   const outcome = await loginOrRegisterGoogleAppUser({
     idToken: req.body?.idToken,
     accessToken: req.body?.accessToken,
@@ -5869,7 +6015,8 @@ app.post('/api/app/auth/google', async (req: Request, res: Response) => {
 });
 
 // 4. Current Authenticated App User Profile
-app.get('/api/app/me', (req: Request, res: Response) => {
+app.get('/api/app/me', async (req: Request, res: Response) => {
+  await syncAppUsersAndPredictionsFromDb(false);
   const authCheck = verifyAppUserFromRequest(req);
   if (!authCheck.valid || !authCheck.user) {
     return res.status(401).json({ result: -1, error: authCheck.reason || 'يرجى تسجيل الدخول أولاً' });
@@ -6476,7 +6623,8 @@ app.get('/api/app/competitions', async (req: Request, res: Response) => {
 });
 
 // 8c. Predictions Contest & Leaderboard (Persisted in Server DB — Automatic Points Settlement)
-app.post('/api/app/predictions', (req: Request, res: Response) => {
+app.post('/api/app/predictions', async (req: Request, res: Response) => {
+  await syncAppUsersAndPredictionsFromDb(false);
   const authCheck = verifyAppUserFromRequest(req);
   if (!authCheck.valid || !authCheck.user) {
     return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول للمشاركة في مسابقة التوقعات' });
@@ -6507,6 +6655,7 @@ app.post('/api/app/predictions', (req: Request, res: Response) => {
 });
 
 app.get('/api/app/predictions', async (req: Request, res: Response) => {
+  await syncAppUsersAndPredictionsFromDb(false);
   const authCheck = verifyAppUserFromRequest(req);
   if (!authCheck.valid || !authCheck.user) {
     return res.status(401).json({ result: -1, error: 'يرجى تسجيل الدخول لعرض توقعاتك ونقاطك' });
@@ -6525,6 +6674,7 @@ app.get('/api/app/leaderboard', async (req: Request, res: Response) => {
   try {
     const access = await verifyNetworkAccess(req);
     if (!access.allowed) return sendBlockedNetworkResponse(res, access);
+    await syncAppUsersAndPredictionsFromDb(false);
     try {
       const todayGames = await fetchAllScoresToday().catch(() => []);
       settlePredictionsWithGames(todayGames);
@@ -6626,6 +6776,7 @@ app.get('/api/admin/whatsapp/status', async (req: Request, res: Response) => {
   if (!authCheck.authorized) {
     return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بالوصول لإعدادات الواتساب' });
   }
+  await syncWhatsAppConfigFromCloud(true);
   const status = await getWhatsAppGatewayStatus();
   return res.json({ result: 0, ...status });
 });
@@ -6641,11 +6792,14 @@ app.post('/api/admin/whatsapp/config', async (req: Request, res: Response) => {
       gatewayUrl: req.body?.gatewayUrl,
       apiKey: req.body?.apiKey,
       defaultCountryCode: req.body?.defaultCountryCode,
+      templates: req.body?.templates,
+      autoEvents: req.body?.autoEvents,
     });
+    await persistWhatsAppGatewayConfigToCloud();
     const status = await getWhatsAppGatewayStatus();
     return res.json({
       result: 0,
-      message: 'تم حفظ إعدادات بوابة الواتساب بنجاح',
+      message: 'تم حفظ إعدادات وقوالب بوابة الواتساب ومزامنتها سحابياً بنجاح',
       ...status,
     });
   } catch (err: any) {
@@ -6659,11 +6813,33 @@ app.post('/api/admin/whatsapp/test', async (req: Request, res: Response) => {
     return res.status(401).json({ result: -1, error: authCheck.reason || 'غير مصرح لك بإرسال رسائل تجريبية' });
   }
   const to = String(req.body?.to || req.body?.phone || '').trim();
-  const message =
-    String(req.body?.message || '').trim() ||
-    `رسالة تجريبية من سيرفر ${serverDb.settings.brandName || 'StreamPulse'} — البوابة تعمل بنجاح ✅`;
+  const templateKey = String(req.body?.templateKey || '').trim() as WhatsAppTemplateKey;
 
-  const outcome = await sendWhatsAppMessage({ to, message });
+  let outcome;
+  if (templateKey && templateKey in DEFAULT_WHATSAPP_TEMPLATES) {
+    outcome = await sendTemplatedWhatsAppMessage({
+      to,
+      templateKey,
+      vars: {
+        code: '482910',
+        name: 'أحمد',
+        planName: 'VIP الشهرية',
+        expiryDate: '2026-12-30',
+        time: new Date().toLocaleString('ar-YE'),
+        homeTeam: 'ريال مدريد',
+        awayTeam: 'برشلونة',
+        league: 'الدوري الإسباني',
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+        ...(req.body?.vars && typeof req.body.vars === 'object' ? req.body.vars : {}),
+      },
+    });
+  } else {
+    const message =
+      String(req.body?.message || '').trim() ||
+      `رسالة تجريبية من سيرفر ${serverDb.settings.brandName || 'ديربي لايف'} — البوابة تعمل بنجاح ✅`;
+    outcome = await sendWhatsAppMessage({ to, message });
+  }
+
   if (outcome.ok === false) {
     return res.status(400).json({ result: -1, error: outcome.error });
   }
@@ -6677,9 +6853,6 @@ app.post('/api/admin/whatsapp/test', async (req: Request, res: Response) => {
 });
 
 app.post('/api/app/whatsapp/send-otp', async (req: Request, res: Response) => {
-  const access = await verifyNetworkAccess(req);
-  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
-
   const ip = getClientIp(req);
   const limitCheck = checkLoginRateLimit(ip);
   if (!limitCheck.allowed) {
@@ -6689,25 +6862,24 @@ app.post('/api/app/whatsapp/send-otp', async (req: Request, res: Response) => {
     });
   }
 
-  const outcome = await requestWhatsAppOtp(
-    String(req.body?.phone || ''),
-    serverDb.settings.brandName || 'تطبيق الرياضة'
-  );
+  await syncWhatsAppConfigFromCloud(false);
+  const outcome = await requestWhatsAppOtp(String(req.body?.phone || ''), {
+    appName: serverDb.settings.brandName || 'ديربي لايف',
+    type: req.body?.type,
+  });
   if (outcome.ok === false) {
     return res.status(outcome.status).json({ result: -1, error: outcome.error });
   }
   return res.json({
     result: 0,
     phone: outcome.phone,
+    type: outcome.type,
     expiresInSeconds: outcome.expiresInSeconds,
     message: 'تم إرسال رمز التحقق عبر واتساب بنجاح',
   });
 });
 
 app.post('/api/app/whatsapp/verify-otp', async (req: Request, res: Response) => {
-  const access = await verifyNetworkAccess(req);
-  if (!access.allowed) return sendBlockedNetworkResponse(res, access);
-
   const ip = getClientIp(req);
   const limitCheck = checkLoginRateLimit(ip);
   if (!limitCheck.allowed) {
@@ -6727,7 +6899,85 @@ app.post('/api/app/whatsapp/verify-otp', async (req: Request, res: Response) => 
     result: 0,
     verified: true,
     phone: outcome.phone,
+    type: outcome.type,
+    resetToken: outcome.resetToken,
     message: 'تم التحقق من رقم الواتساب بنجاح',
+  });
+});
+
+app.post('/api/app/whatsapp/reset-password', async (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  const limitCheck = checkLoginRateLimit(ip);
+  if (!limitCheck.allowed) {
+    return res.status(429).json({
+      result: -1,
+      error: `تم تجاوز عدد المحاولات المسموح. يرجى الانتظار ${limitCheck.remainingSeconds} ثانية.`,
+    });
+  }
+
+  const verified = consumeResetPasswordVerification({
+    phone: String(req.body?.phone || ''),
+    code: req.body?.code ? String(req.body.code) : undefined,
+    resetToken: req.body?.resetToken ? String(req.body.resetToken) : undefined,
+  });
+  if (verified.ok === false) {
+    recordLoginFailure(ip);
+    return res.status(verified.status).json({ result: -1, error: verified.error });
+  }
+
+  await Promise.all([syncAppUsersAndPredictionsFromDb(false), syncWhatsAppConfigFromCloud(false)]);
+  const resetRes = resetAppUserPasswordByPhone(verified.phone, String(req.body?.newPassword || ''));
+  if (resetRes.ok === false) {
+    return res.status(resetRes.status).json({ result: -1, error: resetRes.error });
+  }
+
+  clearLoginFailures(ip);
+  const waCfg = getWhatsAppGatewayConfig();
+  if (waCfg.enabled && waCfg.autoEvents?.sendPasswordChangedAlert !== false) {
+    void sendTemplatedWhatsAppMessage({
+      to: verified.phone,
+      templateKey: 'password_changed',
+      vars: {
+        name: resetRes.user.name,
+        appName: serverDb.settings.brandName || 'ديربي لايف',
+      },
+    }).catch(() => {});
+  }
+
+  return res.json({
+    result: 0,
+    message: 'تم تغيير كلمة المرور بنجاح',
+  });
+});
+
+app.post('/api/app/whatsapp/match-reminder', async (req: Request, res: Response) => {
+  await Promise.all([syncAppUsersAndPredictionsFromDb(false), syncWhatsAppConfigFromCloud(false)]);
+  const authCheck = verifyAppUserFromRequest(req);
+  if (!authCheck.valid || !authCheck.user) {
+    return res.status(401).json({ result: -1, error: authCheck.reason || 'يرجى تسجيل الدخول أولاً' });
+  }
+  if (!authCheck.user.phone) {
+    return res.status(400).json({ result: -1, error: 'الحساب لا يحتوي على رقم واتساب مرتبط' });
+  }
+
+  const outcome = await sendTemplatedWhatsAppMessage({
+    to: authCheck.user.phone,
+    templateKey: 'match_reminder',
+    vars: {
+      homeTeam: String(req.body?.homeTeam || '').trim(),
+      awayTeam: String(req.body?.awayTeam || '').trim(),
+      league: String(req.body?.league || '').trim(),
+      name: authCheck.user.name,
+      appName: serverDb.settings.brandName || 'ديربي لايف',
+    },
+  });
+  if (outcome.ok === false) {
+    return res.status(503).json({ result: -1, error: outcome.error });
+  }
+  return res.json({
+    result: 0,
+    message: 'تم إرسال تذكير المباراة عبر واتساب بنجاح',
+    to: outcome.to,
   });
 });
 
@@ -6744,8 +6994,10 @@ app.get('/api/app/guide', (req: Request, res: Response) => {
       profile: 'GET /api/app/me (Header: Authorization: Bearer <token>)',
       favorites: 'POST /api/app/favorites { favorites: string[] }',
       logout: 'POST /api/app/logout',
-      whatsappSendOtp: 'POST /api/app/whatsapp/send-otp { phone }',
+      whatsappSendOtp: 'POST /api/app/whatsapp/send-otp { phone, type?: "signup" | "reset_password" }',
       whatsappVerifyOtp: 'POST /api/app/whatsapp/verify-otp { phone, code }',
+      whatsappResetPassword: 'POST /api/app/whatsapp/reset-password { phone, code | resetToken, newPassword }',
+      whatsappMatchReminder: 'POST /api/app/whatsapp/match-reminder { homeTeam, awayTeam, league } (Bearer token)',
     },
     sportsAndStreaming: {
       homeBundle: 'GET /api/app/home (Returns matches schedule + matchChannels strictly from today matches + highlights)',
@@ -6820,6 +7072,15 @@ async function startServer() {
     prewarmMasstvCatalog().catch(() => {});
     loadExternalApiConfigFromFirestore().catch(() => {});
     fetchMegaCenterCatalog(false).catch(() => {});
+    ensurePostgresSchema()
+      .then(() =>
+        Promise.all([
+          syncServerDbFromPostgres(true),
+          syncAppUsersAndPredictionsFromDb(true),
+          syncWhatsAppConfigFromCloud(true),
+        ])
+      )
+      .catch(() => {});
   });
 }
 

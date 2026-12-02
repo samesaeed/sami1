@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
+  Firestore,
+  initializeFirestore,
   getFirestore,
   collection,
   doc,
@@ -15,10 +17,32 @@ import {
 } from 'firebase/firestore';
 import { db, isSqlConfigured } from './index.ts';
 import { contentOverrides, networkSubscriptions, portalSettings } from './schema.ts';
+import {
+  isSupabaseRestConfigured,
+  supaDeleteOverride,
+  supaDeleteSubscriptionById,
+  supaFetchAllOverrides,
+  supaFetchAllSubscriptions,
+  supaFetchPortalSettings,
+  supaFetchSubscriptionByCode,
+  supaUpdateSubscriptionById,
+  supaUpsertOverride,
+  supaUpsertPortalSettings,
+  supaUpsertSubscription,
+} from './supabaseRest.ts';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const clientApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const firestoreDb = getFirestore(clientApp, firebaseConfig.firestoreDatabaseId);
+let firestoreDb: Firestore;
+try {
+  firestoreDb = initializeFirestore(
+    clientApp,
+    { experimentalForceLongPolling: true },
+    firebaseConfig.firestoreDatabaseId
+  );
+} catch {
+  firestoreDb = getFirestore(clientApp, firebaseConfig.firestoreDatabaseId);
+}
 
 export interface DbSubscriberRecord {
   id: string;
@@ -151,6 +175,11 @@ export async function fetchAllSubscriptionsFromDb(): Promise<DbSubscriberRecord[
     } catch (error) {
       console.error('Database query failed in fetchAllSubscriptionsFromDb:', error);
     }
+  } else if (isSupabaseRestConfigured) {
+    const supaSubs = await supaFetchAllSubscriptions();
+    for (const sub of supaSubs) {
+      byCode.set(sub.code.toUpperCase(), sub);
+    }
   }
 
   return Array.from(byCode.values());
@@ -190,7 +219,9 @@ export async function fetchSubscriptionByCodeFromDb(code: string): Promise<DbSub
     }
   }
 
-  if (!isSqlConfigured) return null;
+  if (!isSqlConfigured) {
+    return isSupabaseRestConfigured ? supaFetchSubscriptionByCode(upper) : null;
+  }
   try {
     const rows = await db
       .select()
@@ -245,7 +276,12 @@ export async function upsertSubscriptionInDb(sub: DbSubscriberRecord): Promise<D
     }
   }
 
-  if (!isSqlConfigured) return normalizedSub;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      await supaUpsertSubscription(normalizedSub);
+    }
+    return normalizedSub;
+  }
   try {
     const activeDevicesJson = JSON.stringify(normalizedSub.activeDevices || []);
     const result = await db
@@ -326,7 +362,13 @@ export async function updateSubscriptionByIdInDb(
     }
   }
 
-  if (!isSqlConfigured) return firestoreUpdated;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      const supaUpdated = await supaUpdateSubscriptionById(id, patch);
+      return supaUpdated || firestoreUpdated;
+    }
+    return firestoreUpdated;
+  }
   try {
     const existingRows = await db
       .select()
@@ -379,7 +421,12 @@ export async function deleteSubscriptionByIdInDb(id: string): Promise<void> {
     }
   }
 
-  if (!isSqlConfigured) return;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      await supaDeleteSubscriptionById(id);
+    }
+    return;
+  }
   try {
     await db.delete(networkSubscriptions).where(eq(networkSubscriptions.id, id));
   } catch (error) {
@@ -407,7 +454,9 @@ export async function fetchPortalSettingsFromDb(): Promise<DbServerSettings | nu
     }
   }
 
-  if (!isSqlConfigured) return null;
+  if (!isSqlConfigured) {
+    return isSupabaseRestConfigured ? supaFetchPortalSettings() : null;
+  }
   try {
     const rows = await db
       .select()
@@ -445,7 +494,12 @@ export async function upsertPortalSettingsInDb(settings: DbServerSettings): Prom
     }
   }
 
-  if (!isSqlConfigured) return settings;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      await supaUpsertPortalSettings(settings);
+    }
+    return settings;
+  }
   try {
     const result = await db
       .insert(portalSettings)
@@ -519,7 +573,15 @@ export async function fetchAllOverridesFromDb(): Promise<Record<string, DbConten
     }
   }
 
-  if (!isSqlConfigured) return map;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      const supaOverrides = await supaFetchAllOverrides();
+      for (const [k, v] of Object.entries(supaOverrides)) {
+        map[k] = { ...map[k], ...v };
+      }
+    }
+    return map;
+  }
   try {
     const rows = await db.select().from(contentOverrides);
     for (const r of rows) {
@@ -541,6 +603,38 @@ export async function fetchAllOverridesFromDb(): Promise<Record<string, DbConten
     console.error('Database query failed in fetchAllOverridesFromDb:', error);
     return map;
   }
+}
+
+export async function fetchOverrideByIdFromDb(itemId: string): Promise<DbContentOverride | null> {
+  if (firestoreDb) {
+    try {
+      const safeDocId = toSafeFirestoreDocId(itemId);
+      const docSnap = await getDoc(doc(firestoreDb, FIRESTORE_OVERRIDES_COL, safeDocId));
+      if (docSnap.exists()) {
+        const d = docSnap.data() || {};
+        return {
+          itemId: String(d.itemId || itemId),
+          itemType: (d.itemType as 'vod' | 'channel' | 'topic') || 'topic',
+          originalName: String(d.originalName || ''),
+          customName: String(d.customName || ''),
+          customImage: d.customImage ? String(d.customImage) : undefined,
+          badge: d.badge ? String(d.badge) : undefined,
+          hidden: Boolean(d.hidden),
+          pinned: Boolean(d.pinned),
+          customStreamUrl: d.customStreamUrl ? String(d.customStreamUrl) : undefined,
+          backupStreamUrl: d.backupStreamUrl ? String(d.backupStreamUrl) : undefined,
+          customTopicId: d.customTopicId ? String(d.customTopicId) : undefined,
+          isCustom: Boolean(d.isCustom),
+          proxyMode: (d.proxyMode as 'auto' | 'proxy' | 'direct') || 'auto',
+          serverConfig: d.serverConfig || undefined,
+          updatedAt: String(d.updatedAt || new Date().toISOString()),
+        };
+      }
+    } catch (error) {
+      console.error('Firestore query failed in fetchOverrideByIdFromDb:', error);
+    }
+  }
+  return null;
 }
 
 export async function upsertOverrideInDb(ov: DbContentOverride): Promise<DbContentOverride> {
@@ -569,7 +663,12 @@ export async function upsertOverrideInDb(ov: DbContentOverride): Promise<DbConte
     }
   }
 
-  if (!isSqlConfigured) return ov;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      await supaUpsertOverride(ov);
+    }
+    return ov;
+  }
   try {
     const result = await db
       .insert(contentOverrides)
@@ -630,7 +729,12 @@ export async function deleteOverrideInDb(itemId: string): Promise<void> {
     }
   }
 
-  if (!isSqlConfigured) return;
+  if (!isSqlConfigured) {
+    if (isSupabaseRestConfigured) {
+      await supaDeleteOverride(itemId);
+    }
+    return;
+  }
   try {
     await db.delete(contentOverrides).where(eq(contentOverrides.itemId, itemId));
   } catch (error) {

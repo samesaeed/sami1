@@ -2,6 +2,15 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { Request } from 'express';
+import { ensurePostgresSchema, isSqlConfigured } from '../db/index.ts';
+import { isSupabaseRestConfigured } from '../db/supabaseRest.ts';
+import {
+  deleteAppUserFromDb,
+  fetchAllAppPredictionsFromDb,
+  fetchAllAppUsersFromDb,
+  upsertAppPredictionInDb,
+  upsertAppUserInDb,
+} from '../db/appStore.ts';
 
 export interface AppUserRecord {
   id: string;
@@ -156,6 +165,115 @@ function savePredictionsDb() {
 }
 
 loadPredictionsDb();
+
+const deletedAppUserIds = new Set<string>();
+let lastAppDbSyncAt = 0;
+let activeAppDbSyncPromise: Promise<void> | null = null;
+
+function toEpochMs(iso?: string): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+export async function syncAppUsersAndPredictionsFromDb(force: boolean = false): Promise<void> {
+  if (!isSqlConfigured && !isSupabaseRestConfigured) return;
+  const now = Date.now();
+  if (!force && now - lastAppDbSyncAt < 30_000) {
+    return;
+  }
+  if (!activeAppDbSyncPromise) {
+    activeAppDbSyncPromise = (async () => {
+      try {
+        if (isSqlConfigured) {
+          const ready = await ensurePostgresSchema();
+          if (!ready && !isSupabaseRestConfigured) return;
+        }
+
+        const [dbUsers, dbPredictions] = await Promise.all([
+          fetchAllAppUsersFromDb(),
+          fetchAllAppPredictionsFromDb(),
+        ]);
+
+        const mergedUsers = new Map<string, AppUserRecord>();
+        const dbUserIds = new Set<string>();
+        for (const u of dbUsers) {
+          if (!u?.id || deletedAppUserIds.has(u.id)) continue;
+          dbUserIds.add(u.id);
+          mergedUsers.set(u.id, u);
+        }
+
+        const missingUsersInDb: AppUserRecord[] = [];
+        for (const localU of appUsersList) {
+          if (!localU?.id || deletedAppUserIds.has(localU.id)) continue;
+          const existing = mergedUsers.get(localU.id);
+          if (!existing) {
+            mergedUsers.set(localU.id, localU);
+            missingUsersInDb.push(localU);
+          } else {
+            const localTs = Math.max(toEpochMs(localU.lastLoginAt), toEpochMs(localU.createdAt));
+            const dbTs = Math.max(toEpochMs(existing.lastLoginAt), toEpochMs(existing.createdAt));
+            if (localTs > dbTs) {
+              mergedUsers.set(localU.id, localU);
+              missingUsersInDb.push(localU);
+            }
+          }
+        }
+
+        if (mergedUsers.size > 0 || dbUsers.length > 0) {
+          appUsersList = Array.from(mergedUsers.values()).sort(
+            (a, b) => toEpochMs(b.createdAt) - toEpochMs(a.createdAt)
+          );
+          saveAppUsersDb();
+        }
+
+        const mergedPreds = new Map<string, AppPredictionRecord>();
+        for (const p of dbPredictions) {
+          if (!p?.id || deletedAppUserIds.has(p.userId)) continue;
+          mergedPreds.set(p.id, p);
+        }
+
+        const missingPredsInDb: AppPredictionRecord[] = [];
+        for (const localP of appPredictionsList) {
+          if (!localP?.id || deletedAppUserIds.has(localP.userId)) continue;
+          const existing = mergedPreds.get(localP.id);
+          if (!existing) {
+            mergedPreds.set(localP.id, localP);
+            missingPredsInDb.push(localP);
+          } else {
+            const localTs = Math.max(toEpochMs(localP.updatedAt), toEpochMs(localP.createdAt));
+            const dbTs = Math.max(toEpochMs(existing.updatedAt), toEpochMs(existing.createdAt));
+            if (localTs > dbTs) {
+              mergedPreds.set(localP.id, localP);
+              missingPredsInDb.push(localP);
+            }
+          }
+        }
+
+        if (mergedPreds.size > 0 || dbPredictions.length > 0) {
+          appPredictionsList = Array.from(mergedPreds.values()).sort(
+            (a, b) => toEpochMs(b.createdAt) - toEpochMs(a.createdAt)
+          );
+          savePredictionsDb();
+        }
+
+        for (const u of missingUsersInDb) {
+          upsertAppUserInDb(u).catch(() => {});
+        }
+        for (const p of missingPredsInDb) {
+          upsertAppPredictionInDb(p).catch(() => {});
+        }
+
+        lastAppDbSyncAt = Date.now();
+      } catch (err) {
+        console.error('Fallback to local appUsers/predictions cache during DB sync:', err);
+      } finally {
+        activeAppDbSyncPromise = null;
+      }
+    })();
+  }
+  return activeAppDbSyncPromise;
+}
 
 setInterval(() => {
   const now = Date.now();
@@ -406,6 +524,7 @@ export function registerManualAppUser(params: {
 
   appUsersList.unshift(newUser);
   saveAppUsersDb();
+  upsertAppUserInDb(newUser).catch(() => {});
 
   const token = signAppUserToken(newUser);
   return { ok: true, user: newUser, token };
@@ -415,7 +534,7 @@ export function loginManualAppUser(params: {
   identifier: string;
   password: string;
   deviceId?: string;
-}): { ok: true; user: AppUserRecord; token: string } | { ok: false; status: number; error: string } {
+}): { ok: true; user: AppUserRecord; token: string; isNewDevice: boolean } | { ok: false; status: number; error: string } {
   const rawIdentifier = String(params.identifier || '').trim();
   const password = String(params.password || '');
   if (!rawIdentifier || !password) {
@@ -428,6 +547,14 @@ export function loginManualAppUser(params: {
   const user = appUsersList.find((u) => {
     if (u.email && u.email === normEmail) return true;
     if (normDigits.length >= 7 && u.phone && u.phone.replace(/\D/g, '') === normDigits) return true;
+    if (
+      normDigits.length >= 9 &&
+      u.phone &&
+      u.phone.replace(/\D/g, '').length >= 9 &&
+      u.phone.replace(/\D/g, '').slice(-9) === normDigits.slice(-9)
+    ) {
+      return true;
+    }
     return false;
   });
 
@@ -453,13 +580,16 @@ export function loginManualAppUser(params: {
 
   user.lastLoginAt = new Date().toISOString();
   const deviceId = String(params.deviceId || '').trim().slice(0, 120);
+  const hadDevicesBefore = Array.isArray(user.devices) && user.devices.length > 0;
+  const isNewDevice = Boolean(deviceId && hadDevicesBefore && !user.devices.includes(deviceId));
   if (deviceId && !user.devices.includes(deviceId)) {
     user.devices = [deviceId, ...user.devices].slice(0, 10);
   }
   saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
 
   const token = signAppUserToken(user);
-  return { ok: true, user, token };
+  return { ok: true, user, token, isNewDevice };
 }
 
 export async function loginOrRegisterGoogleAppUser(params: {
@@ -565,6 +695,7 @@ export async function loginOrRegisterGoogleAppUser(params: {
   }
 
   saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
   const token = signAppUserToken(user);
   return { ok: true, user, token, isNewUser };
 }
@@ -581,6 +712,7 @@ export function updateAppUserFavorites(userId: string, favorites: string[]): Pub
   ).slice(0, 200);
   user.favorites = cleaned;
   saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
   return toPublicAppUser(user);
 }
 
@@ -601,12 +733,53 @@ export function updateAppUserAdmin(
     user.planName = updates.planName.trim().slice(0, 80);
   }
   saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
   return toPublicAppUser(user);
+}
+
+export function findAppUserById(userId: string): AppUserRecord | undefined {
+  return appUsersList.find((u) => u.id === userId);
+}
+
+export function resetAppUserPasswordByPhone(
+  rawPhone: string,
+  newPassword: string
+): { ok: true; user: PublicAppUser } | { ok: false; status: number; error: string } {
+  const normDigits = String(rawPhone || '').replace(/\D/g, '');
+  if (normDigits.length < 7) {
+    return { ok: false, status: 400, error: 'رقم الهاتف غير صالح' };
+  }
+  const cleanPassword = String(newPassword || '');
+  if (cleanPassword.length < 6 || cleanPassword.length > 128) {
+    return { ok: false, status: 400, error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' };
+  }
+
+  const user = appUsersList.find((u) => {
+    const uDigits = String(u.phone || '').replace(/\D/g, '');
+    if (!uDigits) return false;
+    if (uDigits === normDigits) return true;
+    if (uDigits.length >= 9 && normDigits.length >= 9 && uDigits.slice(-9) === normDigits.slice(-9)) {
+      return true;
+    }
+    return false;
+  });
+
+  if (!user) {
+    return { ok: false, status: 404, error: 'لا يوجد حساب مسجل بهذا الرقم' };
+  }
+
+  user.passwordHash = hashAppPassword(cleanPassword);
+  user.lastLoginAt = new Date().toISOString();
+  saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
+  return { ok: true, user: toPublicAppUser(user) };
 }
 
 export function deleteAppUserById(userId: string): boolean {
   const before = appUsersList.length;
   appUsersList = appUsersList.filter((u) => u.id !== userId);
+  deletedAppUserIds.add(userId);
+  deleteAppUserFromDb(userId).catch(() => {});
   if (appUsersList.length !== before) {
     saveAppUsersDb();
     return true;
@@ -632,6 +805,7 @@ export function saveUserPushToken(
   });
   user.pushTokens = filtered.slice(0, 8);
   saveAppUsersDb();
+  upsertAppUserInDb(user).catch(() => {});
   return true;
 }
 
@@ -705,6 +879,7 @@ export function upsertUserPrediction(
     if (startStr) existing.matchStartTime = startStr;
     existing.updatedAt = nowIso;
     savePredictionsDb();
+    upsertAppPredictionInDb(existing).catch(() => {});
     return { ok: true, prediction: existing };
   }
 
@@ -732,6 +907,8 @@ export function upsertUserPrediction(
   recalculateUserPredictionStats(userId);
   savePredictionsDb();
   saveAppUsersDb();
+  upsertAppPredictionInDb(newPred).catch(() => {});
+  upsertAppUserInDb(user).catch(() => {});
   return { ok: true, prediction: newPred };
 }
 
@@ -788,6 +965,13 @@ export function settlePredictionsWithGames(games: any[]): number {
   if (settledCount > 0) {
     for (const uid of affectedUsers) {
       recalculateUserPredictionStats(uid);
+      const u = appUsersList.find((item) => item.id === uid);
+      if (u) upsertAppUserInDb(u).catch(() => {});
+    }
+    for (const p of pendingPreds) {
+      if (p.status !== 'pending') {
+        upsertAppPredictionInDb(p).catch(() => {});
+      }
     }
     savePredictionsDb();
     saveAppUsersDb();
